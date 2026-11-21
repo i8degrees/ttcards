@@ -2,3 +2,6 @@
 	path = wiki.git
   url = https://github.com/i8degrees/ttcards.wiki.git
   ignore = all
+[submodule "vendor/vcpkg"]
+	path = vendor/vcpkg
+	url = https://github.com/microsoft/vcpkg
