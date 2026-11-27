@@ -11,6 +11,10 @@ PlayStation (PS1).
 - Any time a JSON file is updated, ensure that it lints correctly by using
 the `json5-validator` tool or a JSON3 with comments parsing enabled.
 
+- `json5 CMakePresets.json && echo $?`
+- `json5 vcpkg-configuration.json && echo $?`
+- `json5 vcpkg.json && echo $?`
+
 ### Dependencies
 
 Ensure the following build dependencies are installed:
@@ -31,6 +35,26 @@ locate the toolchain file at
 `$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake`. ttcards dependencies are
 managed by vcpkg; see `vcpkg.json` and `vcpkg-configuration.json`. Do
 not modify `vcpkg_installed/` directly.
+
+## vcpkg
+
+- This repository checks out the latest version of `vcpkg` via git submodule
+at `vendor/vcpkg`. Even if you find another existing copy of `vcpkg`, i.e.:
+`VCPKG_ROOT`, you must disregard this and use the vendored version supplied
+here.
+
+- bootstrap of vcpkg goes like this -- from this project's repository root:
+
+```bash
+git submodule sync
+git submodule update --init
+vendor/vcpkg/bootstrap-vcpkg.sh
+```
+Use vcpkg like this:
+
+```bash
+vendor/vcpkg/vcpkg version
+```
 
 ### Configure and build
 
@@ -80,10 +104,31 @@ cmake -S . --preset debug -DDOCS=ON
 cmake --build --preset debug
 ```
 
+### Public API documentation
+
+```shell
+cmake -S . --preset <preset> -DBUILD_DOCS=1
+cmake --build build/<preset> --target docs
+```
+
+Generated docs are in `build/<preset>/docs/html`; Doxygen creates that
+directory itself, so it does not need to be created beforehand. LaTeX output
+is disabled in `cmake/templates/Doxyfile.in` (`GENERATE_LATEX = NO`); enable
+it there and create `build/<preset>/docs/latex` before building the `docs`
+target if the LaTeX output is wanted.
+
 ## Unit Tests
 
 - No official unit tests exist in this project. nomlib's API is extensively
 tested in its repo.
+
+## git commits style
+
+@.github/commit.md
+
+## semantic versioning
+
+@.github/version.md
 
 ## Conventions
 
@@ -136,3 +181,5 @@ write the output to disk using the `write` tool:
 - **Security reviews:** Save to `.omp/reports/security/<YYYY-MM-DD>-<scope>.md`
 - **General architectural observations:** Append to `.omp/reports/observations.md`
 
+These directories are gitignored runtime scratch; the artifacts are not
+expected to be committed.
