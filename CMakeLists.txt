@@ -150,19 +150,14 @@ endif()
 
 find_package(OpenGL REQUIRED)
 
-find_package(libRocket CONFIG) # REQUIRED
+find_package(libRocket CONFIG REQUIRED)
 find_package(SDL2 CONFIG REQUIRED)
 
 find_package(nomlib CONFIG REQUIRED COMPONENTS static)
 
-# FIXME
-# set(libRocket_INCLUDE_DIRS "/home/jeff/Projects/nomlib.git/build/${BUILD_TYPE}/vcpkg_installed/${VCPKG_TRIPLET_DIR}/include")
-#set(libRocket_INCLUDE_DIRS "./vcpkg_installed/${VCPKG_TRIPLET_DIR}/include")
 if(EXISTS ${libRocket_INCLUDE_DIRS})
   set(libRocket_FOUND TRUE)
 endif()
-#set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -I${libRocket_INCLUDE_DIRS}")
-include_directories("${libRocket_INCLUDE_DIRS}")
 
 if(WIN32 AND USE_OLD_WIN_CODE)
 

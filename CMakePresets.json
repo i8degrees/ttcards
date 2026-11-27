@@ -105,8 +105,8 @@
         "nomlib_DIR": "/usr/local/lib/cmake/nomlib"
       },
       "environment": {
+        "VCPKG_ROOT": "${sourceDir}/vendor/vcpkg",
         "DISTCC_VERBOSE": "1",
-        "libRocket_INCLUDE_DIRS": "${sourceDir}/vcpkg_installed/$env{VCPKG_TARGET_TRIPLET}/include",
         "nomlib_DIR": "/usr/local/lib/cmake/nomlib"
       }
     },
