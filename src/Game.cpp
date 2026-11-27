@@ -1689,15 +1689,16 @@ bool Game::init_config_paths()
   if( ttcards_dir != nullptr && ttcards_dir[0] != '\0' ) {
     try_paths.push_back( filesystem::path(ttcards_dir) );
   }
-
-  if( this->working_directory.empty() == false ) {
-    try_paths.push_back( filesystem::path(this->working_directory) );
-  }
-
+  // Always put user config path in front of the list
   if( user_config_dir.empty() == false ) {
     try_paths.push_back( filesystem::path(user_config_dir) / APP_NAME );
     try_paths.push_back( filesystem::path(user_config_dir) /
                          nom::to_lowercase_string(APP_NAME) );
+  }
+
+  // Last resort
+  if( this->working_directory.empty() == false ) {
+    try_paths.push_back( filesystem::path(this->working_directory) );
   }
 
   vector<filesystem::path> ok_paths;
