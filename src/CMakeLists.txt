@@ -97,11 +97,7 @@ target_compile_features(ttcards
 )
 
 if(TTCARDS_ENABLE_AUDIO_UNIT)
-  # >> TTCARDS_ENABLE_AUDIO is a compile definition that is likely to go away 
-  # >> once it has served its purpose.
-  target_compile_definitions(ttcards PRIVATE TTCARDS_ENABLE_AUDIO) # everything
-  # Just the calls for playing the audio streams
-  target_compile_definitions(ttcards PRIVATE TTCARDS_ENABLE_AUDIO_PLAYSTOP)
+  target_compile_definitions(ttcards PRIVATE TTCARDS_ENABLE_AUDIO)
 endif()
 
 get_filename_component(NOMLIB_INCLUDE_ROOT "${nomlib_DIR}/../../../include" ABSOLUTE)
@@ -157,13 +153,10 @@ elseif(UNIX)
   )
 endif()
 
-if(NOM_USE_OPENAL AND TTCARDS_ENABLE_AUDIO_UNIT)
+if(TTCARDS_ENABLE_AUDIO_UNIT)
   target_link_libraries(ttcards
     PUBLIC
       nomlib-audio
-    PRIVATE
-      $<IF:$<TARGET_EXISTS:OpenAL::OpenAL>,OpenAL::OpenAL,OpenAL::OpenAL-static>
-      $<IF:$<TARGET_EXISTS:Sndfile::sndfile>,Sndfile::sndfile,Sndfile::sndfile-static>
   )
-endif(NOM_USE_OPENAL AND TTCARDS_ENABLE_AUDIO_UNIT)
+endif(TTCARDS_ENABLE_AUDIO_UNIT)
 

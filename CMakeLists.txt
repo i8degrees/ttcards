@@ -44,12 +44,11 @@ if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
   set(CMAKE_INSTALL_PREFIX "${CMAKE_CURRENT_BINARY_DIR}" CACHE PATH "Default install path base prefix")
 endif()
 
-# TODO(JEFF): cmake project option
-# TODO(JEFF): Add TTCARDS_ENABLE_AUDIO_UNIT as new cmake project opt
 # Project options
 option(DEBUG "Enable building with debugging features" OFF)
 option(DEBUG_ASSERT "Enable building with run-time assertions" OFF)
 option(DOCS "Generate HTML based API documentation with Doxygen" ON)
+option(TTCARDS_ENABLE_AUDIO_UNIT "Enable audio playback via nomlib-audio" ON)
 
 # IMPORTANT(JEFF): This initializes our engine versioning variables;
 # `PROJECT_VERSION_MAJOR` & friends
@@ -152,6 +151,9 @@ find_package(OpenGL REQUIRED)
 
 find_package(libRocket CONFIG REQUIRED)
 find_package(SDL2 CONFIG REQUIRED)
+find_package(OpenAL CONFIG REQUIRED)
+find_package(SndFile CONFIG REQUIRED)
+find_package(Vorbis CONFIG REQUIRED)
 
 find_package(nomlib CONFIG REQUIRED COMPONENTS static)
 

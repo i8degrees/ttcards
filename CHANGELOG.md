@@ -8,6 +8,7 @@
 - Relaxed `cmake/doxygen.cmake` so Doxygen is optional at configure time instead of a fatal error.
 - Expanded `vcpkg.json` with license, homepage, maintainers, `supports`, and explicit platform dependencies including `openal-soft`, `sdl2-image`, `sdl2-ttf`, and Wayland support on Linux.
 - Derived the `nomlib` include directory from `nomlib_DIR`, removed duplicate `nomlib-core`/`nomlib-system` link entries, fixed `target_compile_definitions` for `TTCARDS_ENABLE_AUDIO_UNIT`, and removed the stale `nomlib` 0.14.0 dependency from `vcpkg.json`.
+- Added the `TTCARDS_ENABLE_AUDIO_UNIT` CMake option (enabled by default), added `libsndfile` (`external-libs`) to `vcpkg.json`, resolved `OpenAL`, `SndFile`, and `Vorbis` in `CONFIG` mode, and linked `nomlib-audio`.
 
 ### Added
 - Added `Resources/SharedSupport/gamecontrollerdb.txt` SDL game controller database resource.
@@ -24,6 +25,10 @@
 - Migrated logging from `nom::SDL2Logger` and `NOM_LOG_TRACE_PRIO` to `nom::ConsoleLogger`, two-argument `NOM_LOG_TRACE(category, priority)`, and built-in `nomlib` log categories in `src/debug.hpp`.
 - Replaced direct SDL2 constants (`SDLK_*`, `KMOD_*`, `SDL_WINDOW_OPENGL`, `SDL_TEXTUREACCESS_TARGET`) with `nom::Key`, `nom::KeyMod`, `nom::WINDOW_OPENGL`, and `nom::Texture::Access::RenderTarget`.
 - Updated `Game::~Game()` to flush `state()->clear()`, detach `set_input_mapper(nullptr)`, and call `input_mapper.remove_event_handler()` before teardown, and freed `ConfirmationDialogState` responses unconditionally in `CardsMenuState::on_resume()` and `GameOverState::on_resume()`.
+
+### Audio
+- Migrated the audio subsystem from legacy pre-v0.14 `nom::AudioDevice`/`nom::Listener`/`nom::SoundBuffer`/`nom::Music` to `nom::audio` v2 (`init_audio`, `shutdown_audio`, `AudioDeviceLocator`, `SoundManager`, and `nom::audio::Sound` for WAV SFX and streaming OGG tracks).
+- Added `Game::play_sound()`, `Game::play_music()`, and `Game::stop_music()` helpers, added steady-clock frame-delta `audio_dev_->update()` in `Game::Run()`, migrated mute/pause/volume controls to `IAudioDevice` (normalizing legacy `0..100` `AUDIO_VOLUME` configs to `0.0..1.0`), and updated all state audio call sites.
 
 ### State machine
 - Introduced a common `GameState` base class and modernized state creation in `Game::set_state()` from raw `new`/typedef pointer aliases to `std::make_unique`.

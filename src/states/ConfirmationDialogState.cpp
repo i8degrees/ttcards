@@ -122,7 +122,7 @@ void ConfirmationDialogState::on_init( nom::void_ptr data )
   auto cursor_prev( [=](const nom::Event& evt) {
     if( this->cursor_.prev() ) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_move->Play();
+      this->game->play_sound(this->game->cursor_move);
 #endif
     }
   });
@@ -130,7 +130,7 @@ void ConfirmationDialogState::on_init( nom::void_ptr data )
   auto cursor_next( [=](const nom::Event& evt) {
     if( this->cursor_.next() ) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_move->Play();
+      this->game->play_sound(this->game->cursor_move);
 #endif
     }
   });
@@ -233,14 +233,14 @@ void ConfirmationDialogState::on_mouse_button_up(const nom::Event& ev)
   if( yes_response->IsPointWithinElement(mouse_coords) ) {
     if( this->cursor_.prev() ) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_move->Play();
+      this->game->play_sound(this->game->cursor_move);
 #endif
     }
   }
   else if( no_response->IsPointWithinElement(mouse_coords) ) {
     if( this->cursor_.next() ) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_move->Play();
+      this->game->play_sound(this->game->cursor_move);
 #endif
     }
   }
@@ -307,7 +307,7 @@ void ConfirmationDialogState::send_response()
   }
   else {  // Invalid response
 #if defined(TTCARDS_ENABLE_AUDIO)
-    this->game->cursor_wrong->Play();
+    this->game->play_sound(this->game->cursor_wrong);
 #endif
   }
 

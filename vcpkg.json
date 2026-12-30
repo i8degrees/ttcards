@@ -67,6 +67,14 @@
       "platform": "(osx & x64), (linux & x64), (windows & x86 & static)",
       "features": [],
       "default-features": false
+    },
+    {
+      "name": "libsndfile",
+      "version>=": "1.2.2",
+      "features": [
+        "external-libs"
+      ],
+      "platform": "(osx & x64), (linux & x64), (windows & x86 & static)"
     }
   ],
   "overrides": [

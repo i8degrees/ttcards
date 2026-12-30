@@ -28,6 +28,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ******************************************************************************/
 #include "Game.hpp"
 
+#include <chrono>
 #include <nomlib/system/filesystem.hpp>
 
 // Private headers
@@ -71,7 +72,6 @@ Game::Game(nom::int32 argc, char* argv[]) :
   SDLApp( OSX_DISABLE_MINIMIZE_ON_LOSS_FOCUS | OSX_DISABLE_FULLSCREEN_SPACES ),
 #if defined(TTCARDS_ENABLE_AUDIO)
   audio_dev_(nullptr),
-  listener_(nullptr),
   cursor_move(nullptr),
   cursor_cancel(nullptr),
   cursor_wrong(nullptr),
@@ -323,6 +323,23 @@ Game::~Game()
     this->state()->update(0.0f);
     this->state()->set_input_mapper(nullptr);
   }
+
+#if defined(TTCARDS_ENABLE_AUDIO)
+  this->audio_dev_ = nullptr;
+  this->cursor_move = nullptr;
+  this->cursor_cancel = nullptr;
+  this->cursor_wrong = nullptr;
+  this->card_place = nullptr;
+  this->card_flip = nullptr;
+  this->load_game_sfx = nullptr;
+  this->save_game_sfx = nullptr;
+  this->theme_track_ = nullptr;
+  this->winning_track = nullptr;
+
+  if( nom::audio::AudioDeviceLocator::initialized() ) {
+    nom::audio::shutdown_audio();
+  }
+#endif
 
   this->input_mapper.remove_event_handler();
   nom::shutdown_game_controller_subsystem();
@@ -894,125 +911,58 @@ bool Game::on_init()
   }
 
 #if defined(TTCARDS_ENABLE_AUDIO)
-  // Initialize audio subsystem...
-  if( this->game->config_->get_bool("AUDIO_SFX", true) ||
-      this->game->config_->get_bool("AUDIO_TRACKS", true) ) {
+  // Initialize audio subsystem (nom::audio v2)
+  const bool enable_sfx = this->game->config_->get_bool("AUDIO_SFX", true);
+  const bool enable_tracks = this->game->config_->get_bool("AUDIO_TRACKS", true);
 
-    #if defined(NOM_USE_OPENAL)
-      this->audio_dev_.reset( new nom::AudioDevice() );
-      this->listener_.reset( new nom::Listener() );
-
-      for( auto idx = 0; idx != NUM_SOUND_BUFFERS; ++idx ) {
-        this->sound_buffers[idx].reset( new nom::SoundBuffer() );
+  if( enable_sfx || enable_tracks ) {
+    if( !nom::audio::AudioDeviceLocator::initialized() ) {
+      if( nom::audio::init_audio(32) == false ) {
+        NOM_LOG_WARN( TTCARDS_LOG_CATEGORY_AUDIO,
+                      "Could not initialize audio subsystem." );
       }
-    #endif // defined NOM_USE_OPENAL
-  }
-  else {
-    this->audio_dev_.reset( new nom::NullAudioDevice() );
-    this->listener_.reset( new nom::NullListener() );
+    }
 
-    for( auto idx = 0; idx != NUM_SOUND_BUFFERS; ++idx ) {
-      this->sound_buffers[idx].reset( new nom::NullSoundBuffer() );
+    if( nom::audio::AudioDeviceLocator::initialized() ) {
+      this->audio_dev_ = nom::audio::AudioDeviceLocator::instance();
     }
   }
-#endif
 
-#if defined(TTCARDS_ENABLE_AUDIO)
-  // Load audio resources
-  if( this->game->config_->get_bool("AUDIO_SFX", true) ) {
-    if ( this->sound_buffers[0]->load( this->config_->get_string("CURSOR_MOVE") ) == false )
-    {
-      NOM_LOG_INFO ( TTCARDS, "Could not load resource file: " + this->config_->get_string("CURSOR_MOVE") );
+  if( this->audio_dev_ != nullptr ) {
+    if( enable_sfx ) {
+      this->cursor_move =
+        this->load_sound(this->config_->get_string("CURSOR_MOVE"), false);
+      this->cursor_cancel =
+        this->load_sound(this->config_->get_string("CURSOR_CANCEL"), false);
+      this->cursor_wrong =
+        this->load_sound(this->config_->get_string("CURSOR_WRONG"), false);
+      this->card_place =
+        this->load_sound(this->config_->get_string("CARD_PLACE"), false);
+      this->card_flip =
+        this->load_sound(this->config_->get_string("CARD_FLIP"), false);
+      this->load_game_sfx =
+        this->load_sound(this->config_->get_string("SFX_LOAD_GAME"), false);
+      this->save_game_sfx =
+        this->load_sound(this->config_->get_string("SFX_SAVE_GAME"), false);
     }
 
-    if ( this->sound_buffers[1]->load( this->config_->get_string("CURSOR_CANCEL") ) == false )
-    {
-      NOM_LOG_INFO ( TTCARDS, "Could not load resource file: " + this->config_->get_string("CURSOR_CANCEL") );
+    if( enable_tracks ) {
+      const std::string MUSIC_THEME_TRACK =
+        this->config_->get_string("MUSIC_THEME_TRACK");
+      const std::string MUSIC_WIN_TRACK =
+        this->config_->get_string("MUSIC_WIN_TRACK");
+
+      this->theme_track_ = this->load_sound(MUSIC_THEME_TRACK, true);
+      this->winning_track = this->load_sound(MUSIC_WIN_TRACK, true);
     }
 
-    if ( this->sound_buffers[2]->load( this->config_->get_string("CURSOR_WRONG") ) == false )
-    {
-      NOM_LOG_INFO ( TTCARDS, "Could not load resource file: " + this->config_->get_string("CURSOR_WRONG") );
-    }
-
-    if ( this->sound_buffers[3]->load( this->config_->get_string("CARD_PLACE") ) == false )
-    {
-      NOM_LOG_INFO ( TTCARDS, "Could not load resource file: " + this->config_->get_string("CARD_PLACE") );
-    }
-
-    if ( this->sound_buffers[4]->load( this->config_->get_string("CARD_FLIP") ) == false )
-    {
-      NOM_LOG_INFO ( TTCARDS, "Could not load resource file: " + this->config_->get_string("CARD_FLIP") );
-    }
-
-    if ( this->sound_buffers[5]->load( this->config_->get_string("SFX_LOAD_GAME") ) == false )
-    {
-      NOM_LOG_INFO ( TTCARDS, "Could not load resource file: " + this->config_->get_string("SFX_LOAD_GAME") );
-    }
-
-    if ( this->sound_buffers[6]->load( this->config_->get_string("SFX_SAVE_GAME") ) == false )
-    {
-      NOM_LOG_INFO ( TTCARDS, "Could not load resource file: " + this->config_->get_string("SFX_SAVE_GAME") );
-    }
-#endif
-
-#if defined(TTCARDS_ENABLE_AUDIO) && defined(NOM_USE_OPENAL)
-    this->cursor_move.reset( new nom::Sound() );
-    this->cursor_cancel.reset( new nom::Sound() );
-    this->cursor_wrong.reset( new nom::Sound() );
-    this->card_place.reset( new nom::Sound() );
-    this->card_flip.reset( new nom::Sound() );
-    this->load_game_sfx.reset( new nom::Sound() );
-    this->save_game_sfx.reset( new nom::Sound() );
-    this->cursor_move->setBuffer( *this->sound_buffers[0] );
-    this->cursor_cancel->setBuffer( *this->sound_buffers[1] );
-    this->cursor_wrong->setBuffer( *this->sound_buffers[2] );
-    this->card_place->setBuffer( *this->sound_buffers[3] );
-    this->card_flip->setBuffer( *this->sound_buffers[4] );
-    this->load_game_sfx->setBuffer( *this->sound_buffers[5] );
-    this->save_game_sfx->setBuffer( *this->sound_buffers[6] );
-  } else {
-    this->cursor_move.reset( new nom::NullSound() );
-    this->cursor_cancel.reset( new nom::NullSound() );
-    this->cursor_wrong.reset( new nom::NullSound() );
-    this->card_place.reset( new nom::NullSound() );
-    this->card_flip.reset( new nom::NullSound() );
-    this->load_game_sfx.reset( new nom::NullSound() );
-    this->save_game_sfx.reset( new nom::NullSound() );
+    // Set default audio volume level (normalize legacy 0..100 configs to 0..1).
+    const auto raw_volume =
+      this->game->config_->get_real32("AUDIO_VOLUME", 50.0f);
+    const nom::real32 normalized_volume =
+      (raw_volume > 1.0f) ? (raw_volume / 100.0f) : raw_volume;
+    this->game->set_volume(normalized_volume);
   }
-
-  if( this->game->config_->get_bool("AUDIO_TRACKS", true) ) {
-    const std::string MUSIC_THEME_TRACK =
-      this->config_->get_string("MUSIC_THEME_TRACK");
-    const std::string MUSIC_WIN_TRACK =
-      this->config_->get_string("MUSIC_WIN_TRACK");
-
-    if( this->sound_buffers[7]->load(MUSIC_THEME_TRACK) == false ) {
-      NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_APPLICATION,
-                    "Could not load resource file: ", MUSIC_THEME_TRACK );
-    }
-
-    if( this->sound_buffers[8]->load(MUSIC_WIN_TRACK) == false ) {
-      NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_APPLICATION,
-                    "Could not load resource file: ", MUSIC_WIN_TRACK );
-    }
-
-    #if defined(NOM_USE_OPENAL)
-      this->theme_track_.reset( new nom::Music() );
-      this->winning_track.reset( new nom::Music() );
-    #endif // defined NOM_USE_OPENAL
-
-    this->theme_track_->setBuffer( *this->sound_buffers[7] );
-    this->winning_track->setBuffer( *this->sound_buffers[8] );
-  } // end if AUDIO_TRACKS
-  else {
-    this->theme_track_.reset( new nom::NullMusic() );
-    this->winning_track.reset( new nom::NullMusic() );
-  }
-  // Set default audio volume level
-  const auto AUDIO_VOLUME =
-    this->game->config_->get_real32("AUDIO_VOLUME", 50.0f);
-  this->game->set_volume(AUDIO_VOLUME);
 #endif
   // ...Initialize our global input action bindings...
 
@@ -1053,13 +1003,9 @@ bool Game::on_init()
 
   auto increase_volume( [=](const nom::Event& evt) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-    const real32 GAIN_STEP = 5.0f;
-    const real32 MAX_VOLUME_LEVEL = nom::Listener::max_volume();
-    auto curr_volume = this->game->listener_->volume();
-
-    if( curr_volume < (MAX_VOLUME_LEVEL - 1.0f) ) {
-      auto gain =
-        nom::round_float<real32>(curr_volume + GAIN_STEP);
+    if( this->game->audio_dev_ != nullptr ) {
+      const real32 GAIN_STEP = 0.05f;
+      const real32 gain = this->game->audio_dev_->master_volume() + GAIN_STEP;
       this->game->set_volume(gain);
     }
 #endif
@@ -1067,13 +1013,9 @@ bool Game::on_init()
 
   auto decrease_volume( [=](const nom::Event& evt) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-    const real32 GAIN_STEP = 5.0f;
-    const real32 MIN_VOLUME_LEVEL = nom::Listener::min_volume();
-    auto curr_volume = this->game->listener_->volume();
-
-    if( curr_volume > MIN_VOLUME_LEVEL ) {
-      auto gain =
-        nom::round_float<real32>(curr_volume - GAIN_STEP);
+    if( this->game->audio_dev_ != nullptr ) {
+      const real32 GAIN_STEP = 0.05f;
+      const real32 gain = this->game->audio_dev_->master_volume() - GAIN_STEP;
       this->game->set_volume(gain);
     }
 #endif
@@ -1203,6 +1145,11 @@ int Game::Run()
   this->fps_timer_.start();
   fps_title_prefix << APP_WINDOW_TITLE << " - ";
 
+#if defined(TTCARDS_ENABLE_AUDIO)
+  using AudioClock = std::chrono::steady_clock;
+  auto last_audio_update = AudioClock::now();
+#endif
+
   nom::Event evt;
   while( this->running() == true ) {
 
@@ -1215,6 +1162,18 @@ int Game::Run()
 
     this->on_update(delta_time);
     this->game->actions_.update(delta_time);
+
+#if defined(TTCARDS_ENABLE_AUDIO)
+    if( this->audio_dev_ != nullptr ) {
+      const auto now = AudioClock::now();
+      const auto audio_delta =
+        std::chrono::duration<nom::real32>(now - last_audio_update).count();
+      if( audio_delta > 0.0f ) {
+        last_audio_update = now;
+        this->audio_dev_->update(audio_delta);
+      }
+    }
+#endif
 
     // Fix for GitHub Issue #9
     this->window.fill(nom::Color4i::Black);
@@ -1873,34 +1832,125 @@ bool Game::init_game_paths(GameConfig* cfg)
   return true;
 }
 
+#if defined(TTCARDS_ENABLE_AUDIO)
+nom::audio::Sound*
+Game::load_sound(const std::string& filename, bool streaming)
+{
+  if( filename.empty() ) {
+    return nullptr;
+  }
+
+  nom::audio::SoundManager::add_sound(filename, streaming);
+  nom::audio::Sound* sound = nom::audio::SoundManager::find_sound(filename);
+  if( sound == nullptr ) {
+    NOM_LOG_WARN( TTCARDS_LOG_CATEGORY_AUDIO,
+                  "Could not load audio resource:", filename );
+  }
+
+  return sound;
+}
+
+void Game::play_sound(nom::audio::Sound* sound, nom::real32 gain)
+{
+  if( this->audio_dev_ == nullptr || sound == nullptr ) {
+    return;
+  }
+
+  this->audio_dev_->play_sound(sound, gain);
+}
+
+void Game::play_music(nom::audio::Sound* track, nom::real32 gain)
+{
+  if( this->audio_dev_ == nullptr || track == nullptr ) {
+    return;
+  }
+
+  const auto state = this->audio_dev_->playback_state(track);
+  if( state == nom::audio::SOURCE_STATE_PLAYING ) {
+    return;
+  }
+
+  if( state == nom::audio::SOURCE_STATE_PAUSED ) {
+    this->audio_dev_->set_playback_state(track, nom::audio::SOURCE_STATE_PLAYING);
+    return;
+  }
+
+  track->seek(0.0);
+  this->audio_dev_->play_sound(track, gain);
+}
+
+void Game::stop_music(nom::audio::Sound* track)
+{
+  if( this->audio_dev_ == nullptr || track == nullptr ) {
+    return;
+  }
+
+  const auto state = this->audio_dev_->playback_state(track);
+  if( state == nom::audio::SOURCE_STATE_PLAYING ||
+      state == nom::audio::SOURCE_STATE_PAUSED )
+  {
+    this->audio_dev_->seek_sound(track, track->duration());
+    this->audio_dev_->set_playback_state(track, nom::audio::SOURCE_STATE_STOPPED);
+  }
+}
+#endif
+
 void Game::pause_music()
 {
 #if defined(TTCARDS_ENABLE_AUDIO)
-  this->game->theme_track_->togglePause();
-  this->game->winning_track->togglePause();
+  if( this->game->audio_dev_ == nullptr ) {
+    return;
+  }
+
+  auto toggle_track = [this](nom::audio::Sound* track) {
+    if( track == nullptr ) {
+      return;
+    }
+
+    const auto state = this->game->audio_dev_->playback_state(track);
+    if( state == nom::audio::SOURCE_STATE_PLAYING ) {
+      this->game->audio_dev_->pause(track);
+    } else if( state == nom::audio::SOURCE_STATE_PAUSED ) {
+      this->game->audio_dev_->set_playback_state(
+        track, nom::audio::SOURCE_STATE_PLAYING );
+    }
+  };
+
+  toggle_track(this->game->theme_track_);
+  toggle_track(this->game->winning_track);
 #endif
 }
 
 void Game::mute_volume()
 {
 #if defined(TTCARDS_ENABLE_AUDIO)
-  auto current_volume = this->game->listener_->volume();
-
-  if( current_volume >= 100.0f ) {
-    this->game->set_volume(0.0f);
-  } else if( current_volume <= 0.0f ) {
-    this->game->set_volume(100.0f);
+  if( this->game->audio_dev_ == nullptr ) {
+    return;
   }
+
+  if( this->game->audio_dev_->muted() ) {
+    this->game->audio_dev_->unmute();
+  } else {
+    this->game->audio_dev_->mute();
+  }
+
+  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_AUDIO, "muted:",
+                this->game->audio_dev_->muted(), "volume:",
+                this->game->audio_dev_->master_volume() );
 #endif
 }
 
 void Game::set_volume(nom::real32 gain)
 {
 #if defined(TTCARDS_ENABLE_AUDIO)
-  this->game->listener_->set_volume(gain);
+  if( this->game->audio_dev_ == nullptr ) {
+    return;
+  }
 
-  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_APPLICATION, "volume:",
-                this->game->listener_->volume() );
+  this->game->audio_dev_->set_master_volume(gain);
+
+  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_AUDIO, "volume:",
+                this->game->audio_dev_->master_volume() );
 #endif
 }
 

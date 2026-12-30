@@ -269,13 +269,13 @@ void CardsMenuState::on_init(nom::void_ptr data)
 
     if( this->save_player_hand("build0.json") == false ) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_wrong->Play();
+      this->game->play_sound(this->game->cursor_wrong);
 #endif
     }
 
 #if defined(TTCARDS_ENABLE_AUDIO)
     // Success!
-    this->game->save_game_sfx->Play();
+    this->game->play_sound(this->game->save_game_sfx);
 #endif
   });
 
@@ -283,12 +283,12 @@ void CardsMenuState::on_init(nom::void_ptr data)
   auto save_game1( [=](const nom::Event& evt) {
     if( this->save_player_hand("build1.json") == false ) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_wrong->Play();
+      this->game->play_sound(this->game->cursor_wrong);
 #endif
     }
 #if defined(TTCARDS_ENABLE_AUDIO)
     // Success!
-    this->game->save_game_sfx->Play();
+    this->game->play_sound(this->game->save_game_sfx);
 #endif
   });
 
@@ -296,12 +296,12 @@ void CardsMenuState::on_init(nom::void_ptr data)
   auto load_game0( [=](const nom::Event& evt) {
     if( this->load_player_hand("build0.json") == false ) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_wrong->Play();
+      this->game->play_sound(this->game->cursor_wrong);
 #endif
     }
 #if defined(TTCARDS_ENABLE_AUDIO)
     // Success!
-    this->game->save_game_sfx->Play();
+    this->game->play_sound(this->game->save_game_sfx);
 #endif
   });
 
@@ -309,12 +309,12 @@ void CardsMenuState::on_init(nom::void_ptr data)
   auto load_game1( [=](const nom::Event& evt) {
     if( this->load_player_hand("build1.json") == false ) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_wrong->Play();
+      this->game->play_sound(this->game->cursor_wrong);
 #endif
     }
 #if defined(TTCARDS_ENABLE_AUDIO)
     // Success!
-    this->game->save_game_sfx->Play();
+    this->game->play_sound(this->game->save_game_sfx);
 #endif
   });
 
@@ -326,7 +326,7 @@ void CardsMenuState::on_init(nom::void_ptr data)
 
     this->erase_player_cards(&p1_hand);
 #if defined(TTCARDS_ENABLE_AUDIO)
-    this->game->card_place->Play();
+    this->game->play_sound(this->game->card_place);
 #endif
   });
 
@@ -472,7 +472,7 @@ void CardsMenuState::on_init(nom::void_ptr data)
 
 #if defined(TTCARDS_ENABLE_AUDIO)
   // Yeah buddy!
-  this->game->theme_track_->Play();
+  this->game->play_music(this->game->theme_track_);
 #endif
   // Set the initial display card -- for selection -- to always be the first
   // card of the player's deck, and always render the card as if it was
@@ -533,7 +533,7 @@ void CardsMenuState::on_resume(nom::void_ptr data)
     // Validate conditions necessary to advance onwards
     if( p1_hand.size() < MAX_PLAYER_HAND ) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_wrong->Play();
+      this->game->play_sound(this->game->cursor_wrong);
 #endif
     } else {
       this->game->set_state(Game::State::Play);
@@ -813,11 +813,11 @@ void CardsMenuState::prev_page()
 
       if( this->set_display_card(card_sp) == true ) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-        this->game->cursor_move->Play();
+        this->game->play_sound(this->game->cursor_move);
 #endif
       } else {
 #if defined(TTCARDS_ENABLE_AUDIO)
-        this->game->cursor_wrong->Play();
+        this->game->play_sound(this->game->cursor_wrong);
 #endif
       }
     }
@@ -860,11 +860,11 @@ void CardsMenuState::next_page()
 
       if( this->set_display_card(card_sp) == true ) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-        this->game->cursor_move->Play();
+        this->game->play_sound(this->game->cursor_move);
 #endif
       } else {
 #if defined(TTCARDS_ENABLE_AUDIO)
-        this->game->cursor_wrong->Play();
+        this->game->play_sound(this->game->cursor_wrong);
 #endif
       }
     }
@@ -906,11 +906,11 @@ void CardsMenuState::cursor_prev()
 
       if( this->set_display_card(card_sp) == true ) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-        this->game->cursor_move->Play();
+        this->game->play_sound(this->game->cursor_move);
 #endif
       } else {
 #if defined(TTCARDS_ENABLE_AUDIO)
-        this->game->cursor_wrong->Play();
+        this->game->play_sound(this->game->cursor_wrong);
 #endif
       }
     }
@@ -959,11 +959,11 @@ void CardsMenuState::cursor_next()
 
       if( this->set_display_card(card_sp) == true ) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-        this->game->cursor_move->Play();
+        this->game->play_sound(this->game->cursor_move);
 #endif
       } else {
 #if defined(TTCARDS_ENABLE_AUDIO)
-        this->game->cursor_wrong->Play();
+        this->game->play_sound(this->game->cursor_wrong);
 #endif
       }
     }
@@ -1007,11 +1007,11 @@ void CardsMenuState::add_player_card(const Card& card)
 
       // Success; card has been added to the player's hand
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->card_place->Play();
+      this->game->play_sound(this->game->card_place);
 #endif
     } else {
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_wrong->Play();
+      this->game->play_sound(this->game->cursor_wrong);
 #endif
     }
   }
@@ -1059,11 +1059,11 @@ void CardsMenuState::remove_player_card(const Card& card)
 
       tt::update_hand_rendering(&p1_hand, PLAYER1_ORIGIN);
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_cancel->Play();
+      this->game->play_sound(this->game->cursor_cancel);
 #endif
     } else {
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_wrong->Play();
+      this->game->play_sound(this->game->cursor_wrong);
 #endif
     }
   }
@@ -1139,14 +1139,14 @@ bool CardsMenuState::save_player_hand(const std::string& filename)
                                     false, SAVE_GAME_PATH ) == false )
   {
 #if defined(TTCARDS_ENABLE_AUDIO)
-    this->game->cursor_wrong->Play();
+    this->game->play_sound(this->game->cursor_wrong);
 #endif
     return false;
   }
 
   // Success!
 #if defined(TTCARDS_ENABLE_AUDIO)
-  this->game->save_game_sfx->Play();
+  this->game->play_sound(this->game->save_game_sfx);
 #endif
   return true;
 }
@@ -1164,7 +1164,7 @@ bool CardsMenuState::load_player_hand(const std::string& filename)
                                     false, SAVE_GAME_PATH ) == false )
   {
 #if defined(TTCARDS_ENABLE_AUDIO)
-    this->game->cursor_wrong->Play();
+    this->game->play_sound(this->game->cursor_wrong);
 #endif
     return false;
   }
@@ -1178,14 +1178,14 @@ bool CardsMenuState::load_player_hand(const std::string& filename)
     if( this->update_display_card() == true ) {
 #if defined(TTCARDS_ENABLE_AUDIO)
       // Success!
-      this->game->save_game_sfx->Play();
+      this->game->play_sound(this->game->save_game_sfx);
 #endif
       return true;
     }
   } else {
 #if defined(TTCARDS_ENABLE_AUDIO)
     // Err; the player's hand was not updated
-    this->game->cursor_wrong->Play();
+    this->game->play_sound(this->game->cursor_wrong);
 #endif
     return false;
   }

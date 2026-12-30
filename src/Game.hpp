@@ -35,7 +35,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <memory>
 
 #include <nomlib/core.hpp>
-#include <nomlib/audio.hpp>
+#if defined(TTCARDS_ENABLE_AUDIO)
+  #include <nomlib/audio/audio.hpp>
+#endif
 #include <nomlib/graphics.hpp>
 #include <nomlib/actions.hpp>
 #include <nomlib/gui.hpp>
@@ -155,42 +157,44 @@ class Game: public nom::SDLApp
     void dump_collection(PlayerIndex player_index);
 
 #if defined(TTCARDS_ENABLE_AUDIO)
-    /// Audio subsystem
-    std::unique_ptr<nom::IAudioDevice> audio_dev_;
-    /// Master volume control
-    std::unique_ptr<nom::IListener> listener_;
-#endif
-    static const int NUM_SOUND_BUFFERS = 9;
+    /// \brief Play a loaded sound effect or audio sample.
+    void play_sound(nom::audio::Sound* sound, nom::real32 gain = 1.0f);
 
-#if defined(TTCARDS_ENABLE_AUDIO)
-    /// Audio buffers (one buffer per sound)
-    std::unique_ptr<nom::ISoundBuffer> sound_buffers[NUM_SOUND_BUFFERS];
+    /// \brief Start or resume playback of a streaming music track.
+    void play_music(nom::audio::Sound* track, nom::real32 gain = 1.0f);
+
+    /// \brief Stop an active streaming music track cleanly.
+    void stop_music(nom::audio::Sound* track);
+
+    /// Audio subsystem device (non-owned; managed by AudioDeviceLocator).
+    nom::audio::IAudioDevice* audio_dev_;
 
     /// Cursor has been moved sound event
-    std::unique_ptr<nom::ISoundSource> cursor_move;
+    nom::audio::Sound* cursor_move;
 
     /// Action has been canceled sound event
-    std::unique_ptr<nom::ISoundSource> cursor_cancel;
+    nom::audio::Sound* cursor_cancel;
 
     /// Invalid action sound event
-    std::unique_ptr<nom::ISoundSource> cursor_wrong;
+    nom::audio::Sound* cursor_wrong;
 
     /// Card has been placed sound event
-    std::unique_ptr<nom::ISoundSource> card_place;
+    nom::audio::Sound* card_place;
 
     /// Card has been flipped sound event
-    std::unique_ptr<nom::ISoundSource> card_flip;
+    nom::audio::Sound* card_flip;
 
     /// Load saved game sound event
-    std::unique_ptr<nom::ISoundSource> load_game_sfx;
+    nom::audio::Sound* load_game_sfx;
 
     /// Save game sound event
-    std::unique_ptr<nom::ISoundSource> save_game_sfx;
+    nom::audio::Sound* save_game_sfx;
 
-    std::unique_ptr<nom::ISoundSource> theme_track_;
+    /// Main background music track
+    nom::audio::Sound* theme_track_;
 
     /// Player 1 has won track
-    std::unique_ptr<nom::ISoundSource> winning_track;
+    nom::audio::Sound* winning_track;
 #endif
     // Font resources
     nom::Font card_font_;
@@ -337,6 +341,11 @@ class Game: public nom::SDLApp
     /// \see nom::set_file_root
     bool init_game_paths(GameConfig* cfg);
 
+#if defined(TTCARDS_ENABLE_AUDIO)
+    /// \brief Load a sound asset through nom::audio::SoundManager.
+    nom::audio::Sound* load_sound(const std::string& filename, bool streaming);
+#endif
+
     /// \brief Method callback action for pausing the music tracks in the game.
     ///
     /// \see nom::InputMapper.
@@ -350,7 +359,7 @@ class Game: public nom::SDLApp
 
     /// \brief Set a new master volume level.
     ///
-    /// \param gain A number between 0..100 (min/max).
+    /// \param gain Normalized master volume between 0.0 and 1.0.
     ///
     /// \todo Add OSD (on-screen display) of audio volume change
     void set_volume(nom::real32 gain);

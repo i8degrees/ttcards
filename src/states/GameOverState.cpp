@@ -224,7 +224,7 @@ void GameOverState::on_init(nom::void_ptr data)
       this->game->set_state(Game::State::ConfirmationDialog);
     } else {
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_wrong->Play();
+      this->game->play_sound(this->game->cursor_wrong);
 #endif
     }
   });
@@ -371,7 +371,7 @@ void GameOverState::on_exit(nom::void_ptr data)
 {
   NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 #if defined(TTCARDS_ENABLE_AUDIO)
-  this->game->winning_track->Stop();
+  this->game->stop_music(this->game->winning_track);
 #endif
   this->game->info_box_.close();
   this->game->card_info_box_.close();
@@ -448,7 +448,7 @@ void GameOverState::on_mouse_button_down(const nom::Event& ev)
         this->game->hand[PlayerIndex::PLAYER_2].cards[idx];
       this->game->card_info_box_.set_message_text(this->selected_card_.name);
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_move->Play();
+      this->game->play_sound(this->game->cursor_move);
 #endif
       // We must break the loop here upon the end of a matching coords check
       // in order to prevent a nasty "last card stays permanently selected"
@@ -472,7 +472,7 @@ void GameOverState::on_user_event(const nom::Event& ev)
 
     this->game->card_info_box_.set_message_text(this->selected_card_.name);
 #if defined(TTCARDS_ENABLE_AUDIO)
-    this->game->cursor_move->Play();
+    this->game->play_sound(this->game->cursor_move);
 #endif
   } else if( ev.user.code == GameEvent::AnimationEvent ) {
     NOM_LOG_DEBUG( TTCARDS_LOG_CATEGORY_EVENTS, "GameEvent::AnimationEvent" );
@@ -485,12 +485,12 @@ void GameOverState::on_user_event(const nom::Event& ev)
     int card_pos = player_hand.position();
     Card& pcard = player_hand.cards[card_pos];
     this->selected_card_ = player_hand.cards[card_pos];
-#if defined(TTCARDS_ENABLE_AUDIO)
     if( this->num_trade_cards_ > 1 ) {
-      this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_wrong);
+#endif
       return;
     }
-#endif
     const std::string INFO_STR =
       this->selected_card_.name + " card acquired";
     this->game->info_box_.set_message_text(INFO_STR);
@@ -725,7 +725,7 @@ play_gameover_animation(CardCollection* db, CardHand* phand, int card_pos)
     });
   });
 #if defined(TTCARDS_ENABLE_AUDIO)
-  this->game->card_flip->Play();
+  this->game->play_sound(this->game->card_flip);
 #endif
 }
 

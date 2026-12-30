@@ -234,7 +234,7 @@ void MainMenuState::on_mouse_button_up(const nom::Event& evt)
 
       this->set_cursor_position( (itr)->first );
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_move->Play();
+      this->game->play_sound(this->game->cursor_move);
 #endif
       this->on_confirm_selection(evt);
       break;
@@ -263,7 +263,7 @@ void MainMenuState::on_confirm_selection(const nom::Event& evt)
     {
       if( this->continue_game_ == false ) {
 #if defined(TTCARDS_ENABLE_AUDIO)
-        this->game->cursor_wrong->Play();
+        this->game->play_sound(this->game->cursor_wrong);
 #endif
         break;
       }
@@ -274,7 +274,7 @@ void MainMenuState::on_confirm_selection(const nom::Event& evt)
                       "Could not load the player's deck:",
                       paths["PLAYER_DECK_PATH"] );
 #if defined(TTCARDS_ENABLE_AUDIO)
-        this->game->cursor_wrong->Play();
+        this->game->play_sound(this->game->cursor_wrong);
 #endif
         break;
       }
@@ -288,14 +288,14 @@ void MainMenuState::on_confirm_selection(const nom::Event& evt)
                       "Could not load the opponent's deck:",
                       paths["OPPONENT_DECK_PATH"] );
 #if defined(TTCARDS_ENABLE_AUDIO)
-        this->game->cursor_wrong->Play();
+        this->game->play_sound(this->game->cursor_wrong);
 #endif
         break;
       }
 
       auto fade_transistion( [=]() {
 #if defined(TTCARDS_ENABLE_AUDIO)
-        this->game->load_game_sfx->Play();
+        this->game->play_sound(this->game->load_game_sfx);
 #endif
         this->game->set_state(Game::State::CardsMenu);
       });
@@ -315,7 +315,7 @@ void MainMenuState::on_confirm_selection(const nom::Event& evt)
                       "Could not load the player's deck:",
                       paths["CARDS_DB_PATH"] );
 #if defined(TTCARDS_ENABLE_AUDIO)
-        this->game->cursor_wrong->Play();
+        this->game->play_sound(this->game->cursor_wrong);
 #endif
         break;
       }
@@ -326,14 +326,14 @@ void MainMenuState::on_confirm_selection(const nom::Event& evt)
                       "Could not load the opponent's deck:",
                       paths["CARDS_DB_PATH"] );
 #if defined(TTCARDS_ENABLE_AUDIO)
-        this->game->cursor_wrong->Play();
+        this->game->play_sound(this->game->cursor_wrong);
 #endif
         break;
       }
 
       auto fade_transistion( [=]() {
 #if defined(TTCARDS_ENABLE_AUDIO)
-        this->game->load_game_sfx->Play();
+        this->game->play_sound(this->game->load_game_sfx);
 #endif
         this->game->set_state(Game::State::CardsMenu);
       });
@@ -347,7 +347,7 @@ void MainMenuState::on_confirm_selection(const nom::Event& evt)
     {
       // TODO: Implement!
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_wrong->Play();
+      this->game->play_sound(this->game->cursor_wrong);
 #endif
     } break;
 
@@ -355,7 +355,7 @@ void MainMenuState::on_confirm_selection(const nom::Event& evt)
     {
       // TODO: Implement!
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_wrong->Play();
+      this->game->play_sound(this->game->cursor_wrong);
 #endif
     } break;
 
@@ -363,7 +363,7 @@ void MainMenuState::on_confirm_selection(const nom::Event& evt)
     {
       // TODO: Implement!
 #if defined(TTCARDS_ENABLE_AUDIO)
-      this->game->cursor_wrong->Play();
+      this->game->play_sound(this->game->cursor_wrong);
 #endif
     } break;
 
@@ -462,7 +462,7 @@ void MainMenuState::cursor_prev()
     move_to_offset.y = -(this->cursor_pos_bounds_.at(pos).h);
     this->game->cursor_->translate(move_to_offset);
 #if defined(TTCARDS_ENABLE_AUDIO)
-    this->game->cursor_move->Play();
+    this->game->play_sound(this->game->cursor_move);
 #endif
   }
 }
@@ -479,7 +479,7 @@ void MainMenuState::cursor_next()
     move_to_offset.y = this->cursor_pos_bounds_.at(pos).h;
     this->game->cursor_->translate(move_to_offset);
 #if defined(TTCARDS_ENABLE_AUDIO)
-    this->game->cursor_move->Play();
+    this->game->play_sound(this->game->cursor_move);
 #endif
   }
 }
