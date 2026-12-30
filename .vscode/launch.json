@@ -1,0 +1,21 @@
+{
+    "configurations": [
+
+        {
+            "name": "C/C++: clang build and debug active file",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${fileDirname}/${fileBasenameNoExtension}",
+            "args": [
+                "cmake -DDEBUG=on -DDEBUG_ASSERT=on -DCMAKE_OSX_DEPLOYMENT_TARGET=10.11 .."
+            ],
+            "stopAtEntry": false,
+            "cwd": "${fileDirname}",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "lldb",
+            "preLaunchTask": "C/C++: clang build active file"
+        }
+    ],
+    "version": "2.0.0"
+}

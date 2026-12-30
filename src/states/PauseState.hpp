@@ -38,39 +38,49 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <nomlib/system.hpp>
 
 #include "config.hpp"
-#include "version.hpp"
-#include "resources.hpp"
+#include "GameState.hpp"
+
+namespace tt {
 
 // Forward declarations
 class Game;
 
-class PauseState: public nom::IState
+class PauseState: public tt::GameState
 {
   public:
-    PauseState ( const nom::SDLApp::shared_ptr& object );
-    ~PauseState();
+    PauseState(nom::SDLApp* object);
+    virtual ~PauseState();
 
   private:
-    void on_init( nom::void_ptr data );
-    void on_exit( nom::void_ptr data );
+    void on_init(nom::void_ptr data) override;
+    void on_exit(nom::void_ptr data) override;
 
-    void on_pause( nom::void_ptr data );
-    void on_resume( nom::void_ptr data );
+    void on_pause(nom::void_ptr data) override;
+    void on_resume(nom::void_ptr data) override;
 
-    /// \brief Injection of the GUI event loop.
-    ///
-    /// \note This is the current context's event loop (libRocket).
-    bool on_event( const nom::Event& ev );
-    void on_update( float delta_time );
-    void on_draw( nom::RenderWindow& target );
+    /// \brief The default event handler for this state.
+    bool on_event(const nom::Event& ev) override;
 
-    std::shared_ptr<Game> game;
+    void init_input_bindings(nom::InputActionMapper& state) override;
+
+    bool on_update(nom::real32 delta_time) override;
+    void on_draw(nom::RenderWindow& target) override;
 
     nom::Timer blink_update;
     bool blink_text;
+
+#if defined(TTCARDS_ENABLE_AUDIO)
+    bool paused_theme_track_ = false;
+    bool paused_winning_track_ = false;
+#endif
+
+    /// \brief Overlay that is rendered on top of other states.
+    std::unique_ptr<nom::Sprite> overlay_sprite_;
 };
 
 // Convenience declarations for changing state
 typedef std::unique_ptr<PauseState> PauseStatePtr;
+
+} // namespace tt
 
 #endif // include guard defined

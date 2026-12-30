@@ -1,0 +1,11 @@
+[submodule "wiki.git"]
+	path = wiki.git
+  url = git@github.com:i8degrees/ttcards.wiki.git
+  branch = master
+  ignore = all
+[submodule "vendor/vcpkg"]
+	path = vendor/vcpkg
+  url = https://github.com/microsoft/vcpkg
+  branch = main
+  ignore = all
+

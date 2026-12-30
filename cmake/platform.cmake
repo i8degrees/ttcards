@@ -1,24 +1,25 @@
 # Platform detection script for CMake
 
+option ( ARCH_32 "Compile ${PROJECT_NAME} as a 32-bit library" off )
+option ( ARCH_64 "Compile ${PROJECT_NAME} as a 64-bit library" on )
+
 if ( CMAKE_SYSTEM_NAME STREQUAL "Darwin" )
   set ( PLATFORM_OSX true )
 
   option ( OSXAPP "Enable building OS X Application Bundle" on )
   option ( UNIVERSAL "Enable building OSX Universal Application" off )
 
-  # Setup the SDK selection for backwards compatibility
-  set ( SDKVER "10.7" )
-  set ( DEVROOT "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer" )
-  set ( SDKROOT "${DEVROOT}/SDKs/MacOSX${SDKVER}.sdk" )
-
-  if ( EXISTS ${SDKROOT} )
-    set ( CMAKE_OSX_SYSROOT "${SDKROOT}" )
-    set ( CMAKE_OSX_DEPLOYMENT_TARGET "${SDKVER}" )
-    set ( CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -mmacosx-version-min=${SDKVER}" )
-  else ( NOT EXISTS ${SDKROOT} )
-    # Binary compatibility will be limited to platform's version
-    message ( WARNING "Warning, Mac OS X ${SDKVER} SDK path not found: ${SDKROOT}" )
-  endif ( EXISTS ${SDKROOT} )
+  # This variable influences the system header files version we build against,
+  # which in turn determines the **minimum** version of OS X this build will
+  # be binary compatible with (run on).
+  #
+  # Internally, this influences the search paths for system header files and
+  # also instructs CMake to pass -mmacosx-version-min to the compiler.
+  #
+  # To modify this variable's resulting value, you should pass
+  # -DCMAKE_OSX_DEPLOYMENT_TARGET=<ver> to CMake at the time of project files
+  # generation -- 'cmake ..' from your out-of-source build directory.
+  message( STATUS "Using SDK: ${CMAKE_OSX_SYSROOT}" )
 
   # libc++ requires OSX v10.7+
   set ( CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11 -stdlib=libc++" )
@@ -31,15 +32,36 @@ if ( CMAKE_SYSTEM_NAME STREQUAL "Darwin" )
   message ( STATUS "Platform: Darwin (Mac OS X)" )
 elseif ( CMAKE_SYSTEM_NAME STREQUAL "Linux" ) # Tested on Ubuntu v12.04-LTS
   set ( PLATFORM_LINUX true )
+  set ( PLATFORM_POSIX true )
 
-  set ( CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++0x" )
+  # IMPORTANT(JEFF): clang is the only supported compiler as of now
+  if ( CMAKE_CXX_COMPILER MATCHES "clang" )
+    message ( STATUS "Using clang based platform to build..." )
+    # nomlib began its life under c++14 on Intel Darwin Mac OSX
+    set ( CMAKE_CXX_STANDARD 14 )
+    set ( CMAKE_CXX_STANDARD_REQUIRED ON )
+    set ( CMAKE_CXX_EXTENSIONS OFF)
+
+    # libc++ requires OSX v10.7+
+    #set ( CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++14 -stdlib=libc++" )
+  elseif ( CMAKE_C_COMPILER MATCHES "gcc" )
+    message ( STATUS "Using gcc based platform to build..." )
+    message ( FATAL_ERROR "nomlib only supports building with clang." )
+
+    # !! GoogleTest unit testing framework v1.10.x requires a minimum C++ level 11
+    set( CMAKE_CXX_STANDARD 11 )
+    # !! Our engine is based on a c++ level of 14
+    set( CMAKE_CXX_STANDARD 14 )
+    # NOTE(JEFF): This should only be set when GNU GCC is enabled?
+    set ( CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++0x" )
+  endif( CMAKE_CXX_COMPILER MATCHES "clang" )
 
   message ( STATUS "Platform: Linux" )
+  message ( STATUS "Build platform: ${CMAKE_CXX_COMPILER}" )
+  message ( STATUS "Compiler C++ level: ${CMAKE_CXX_STANDARD}" )
+  message ( STATUS "Compiler flags: ${CMAKE_CXX_FLAGS}" )
 elseif ( CMAKE_SYSTEM_NAME STREQUAL "Windows" )
   set ( PLATFORM_WINDOWS true )
-
-  option ( ARCH_32 "Compile ${PROJECT_NAME} as a 32-bit library" off )
-  option ( ARCH_64 "Compile ${PROJECT_NAME} as a 64-bit library" on )
 
   set ( CMAKE_CONFIGURATION_TYPES "${CMAKE_BUILD_TYPE}" )
 

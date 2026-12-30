@@ -1,85 +1,86 @@
-# TTcards #
+# TTcards
 
 A remake of SquareSoft's Final Fantasy VIII Triple Triad card game in C++. The underlying code base spawned another project, [nomlib](https://github.com/i8degrees/nomlib/), while developing the game.
 
 No machine reverse engineering has been done here, other than using ripped audio samples & sprite images; see CREDITS.md for details). This clone is derived in its entirety by many hours of my own study and speculation of how the game logic might be implemented.
 
-## Building ##
+## Dependencies
 
-First, ensure that you have the following core dependencies installed:
+First, ensure that you have the following development packages setup:
 
-  - A recent compiler supporting C++11:
-
-    * clang with the libc++ standard library (v3.x through v5.x are known to work for me on OS X).
-
-    * GNU's GCC build chain tools using the c++0x standard library (known to compile with v4.6.x+ on a Ubuntu v12.04 LTS virtual machine).
-
-* [nomlib](https://github.com/i8degrees/nomlib/)
-* [cmake v2.6+](http://www.cmake.org/)
+* [cmake v3.0+](http://www.cmake.org/)
 * [git](http://git-scm.com/download/)
+* [nomlib](https://github.com/i8degrees/nomlib/)
 
+### Mac OS X
 
-  - Optional
-    *  [nomdev](https://github.com/i8degrees/nomdev/), helper scripts for generating project files and consequent building thereof. (See .travis.yml for hints on how to build without nomdev).
+**NOTE:** Requires clang with the libc++ standard library (v3.x through v5.x are known to work for me on OS X).
 
-    * [doxygen v1.8.x](http://www.stack.nl/~dimitri/doxygen/) and [graphviz](http://www.graphviz.org/) are needed if you plan on generating the documentation.
+**NOTE:** My own build setup for TTcards can be found under the project's ```bin``` directory.
 
-Next, you should visit the dependencies section for your platform. After these chores are complete, you should be ready to start the building process for your platform!
-
-### OS X ###
-
-After you have the dependencies taken care of, execute the following commands at your terminal prompt:
-
+```shell
+git clone "https://github.com/i8degrees/ttcards" ttcards.git
+cd ttcards.git
+mkdir build && cd build
+#-DCMAKE_OSX_DEPLOYMENT_TARGET=10.11 is the minimum MacOS SDK version supported!
+cmake -DDEBUG=on -DDEBUG_ASSERT=on -DNOMLIB_DEPS_PREFIX=$HOME/Library/Frameworks -DCMAKE_OSX_DEPLOYMENT_TARGET=10.11 ..
+make
+make install
 ```
+
+**<library_deps_path>** should be replaced with an absolute file path of
+nomlib's third-party directory for OS X, i.e.: ```~/Projects/nomlib.git/third-party/osx```.
+
+Upon a successful build, you should have an OS X application bundle under your current build directory called ```ttcards.app```.
+
+### Linux
+
+#### using cmake presets
+
+cmake >= v3.19
+```shell
+cmake --preset debug-clang-linux
+cmake --preset debug-clang-cl
+# ...
+```
+
+### Docker
+
+* [CI Docker Templates][wiki]
+
+### Microsoft Windows Vista, 7, 8
+
+**NOTE:** Vista support has not been tested.
+
+**NOTE:** My own build setup for TTcards can be found at ```bin/windev_tt.bat```
+
+Requires [Microsoft Visual Studio Express 2013 for Windows](http://www.microsoft.com/visualstudio/eng#downloads).
+
+  - Required software tools in your system PATH
+    * MSVSCPP -- ```<MSVSCPP_INSTALL_PATH>\bin```
+    * CMake -- ```<CMAKE_INSTALL_PATH>\bin```
+
+```shell
 git clone https://github.com/i8degrees/ttcards
 cd ttcards
-nomdev.rb gen --dev
-nomdev.rb build
-nomdev.rb install
+mkdir build && cd build
+cmake -G"Visual Studio 12" -DARCH_32=on -DDEBUG=on -DDEBUG_ASSERT=on -DNOMLIB_DEPS_PREFIX=<library_deps_path> ..
 ```
+**<library_deps_path>** should be replaced with an absolute file path of
+nomlib's third-party directory for Windows, i.e.: ```%HOMEPATH%\Projects\nomlib.git\third-party\windows```.
 
-Upon a successful build, you should have an OS X application bundle under your current build directory, named **ttcards.app**.
-
-### Linux ###
-
-Linux builds are broken at the moment.
-
-~~Until I get around to writing the proper instructions, you may take a look at my
-.travis.yml build script in the project root of ttcards for hints!~~
-
-#### Linux Build Status #####
-
-[![Build Status](https://travis-ci.org/i8degrees/ttcards.png?branch=master,dev)](https://travis-ci.org/i8degrees/ttcards/)
-
-### Windows ###
-
-After you have the dependencies taken care of, execute the following commands at the DOS prompt:
-
-```
-git clone https://github.com/i8degrees/ttcards
-cd ttcards
-nomdev.rb gen --dev
-nomdev.rb build
-```
-
-Upon a successful generation, you should have populated your current build directory with several Visual Studio project files: **ttcards.vcxproj** is the one you will want to work with.
-
-You may also be interested in the functionality of **nomdev.rb build**. (Uses the MSVCPP build tools chain with MSBuild to compile the project via command line).
+Upon a successful generation, you should have populated your current build directory with a Visual Studio solution file called ```ttcards.vcxproj``` that you can then open and build from.
 
 ### Project Options ###
 
 Build options are passed to cmake with the -D option. For example, to change the installation prefix:
 
-```
-cmake -D CMAKE_INSTALL_PREFIX=$HOME/Applications/Games ..
+```shell
+cmake -D CMAKE_INSTALL_PREFIX=$HOME/Applications ..
 ```
 
   - Installation path: -D CMAKE_INSTALL_PREFIX=**\<DIRECTORY_PREFIX\>**
     * Defaults to your current **build** directory
-
-  - Documentation: -D DOCS=**\<BOOLEAN\>**
-    * Defaults to **OFF**
-    * When built (**ON**), the resulting documentation will reside in a new directory named **docs**
 
   - Debugging: -D DEBUG=**\<BOOLEAN\>** -D DEBUG_ASSERT=**\<BOOLEAN\>**
     * Defaults to **OFF**
@@ -88,34 +89,6 @@ cmake -D CMAKE_INSTALL_PREFIX=$HOME/Applications/Games ..
     * Defaults to **OFF**
 
 Removal is provided by executing **make uninstall** within your current build directory.
-
-## OS X Dependencies ##
-
-* See **third-party/README.md** for where to obtain pre-packaged libraries and how to install them.
-
-## Linux Dependencies ##
-
-* ~~SDL v2.0.1~~
-* ~~SDL_image v2.0.0~~
-* ~~SDL_ttf v2.0.12~~
-* ~~libsndfile v1.0.25~~
-* ~~OpenAL~~
-* ~~Recent version of GNU's GCC compiler with support for C++11 (known to work with v4.6.x)~~
-
-## Windows Dependencies ##
-
-* See **third-party/README.md** for where to obtain pre-packaged libraries and how to install them.
-* [Ruby 1.9.3-p448](http://rubyinstaller.org/downloads/)
-
-* [Microsoft Visual Studio Express 2013 for Windows](http://www.microsoft.com/visualstudio/eng#downloads)
-
-  - Required software tools in your system PATH
-    * MSVSCPP -- **\<MSVSCPP_INSTALL_PATH\>\bin**
-    * CMake -- **\<CMAKE_INSTALL_PATH\>\bin**
-    * Ruby -- **\<RUBY_INSTALL_PATH\>\bin**
-    * Git -- **\<GIT_INSTALL_PATH\>\bin**
-
-If this is your first time installing the tools, you might be happy to know that the official installers can do this task for you automatically!
 
 ## Why ##
 
@@ -128,3 +101,4 @@ I was interested in getting back into game programming, and thought this would b
   * [Triple Triad Flash Online](http://www.tripletriadflashonline.com/)
   * [Android Triple Triad](https://github.com/Viish/Android-Triple-Triad/)
   * [The 7 Elders](http://www.kongregate.com/games/TadeuBAS/the-7-elders/)
+

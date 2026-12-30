@@ -35,13 +35,16 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <nomlib/math.hpp>
 
 #include "config.hpp"
+#include "IPlayer.hpp"
+
+namespace tt {
 
 // Forward declarations
 class CardHand;
 class Board;
 class BoardTile;
 
-class CPU_Player
+class CPU_Player: public IPlayer
 {
   public:
     enum Difficulty
@@ -53,23 +56,44 @@ class CPU_Player
 
     typedef std::function<void(BoardTile&)> action_callback;
 
-    CPU_Player();
-    ~CPU_Player();
+    CPU_Player( Difficulty difficulty, Board* board, CardHand* hand,
+                const action_callback& action );
 
-    void initialize(  Difficulty difficulty,
-                      Board* board,
-                      CardHand* hand,
-                      const action_callback& action);
+    virtual ~CPU_Player();
 
+    // TODO: Make use of this method; there are several spots in PlayState
+    // where we should be checking for our player type and performing the
+    // appropriate actions only when we are a bot -- i.e.: see
+    // PlayState::on_update.
+    virtual PlayerType type() const override;
+
+    virtual PlayerID player_id() const override;
+    virtual void set_player_id(PlayerID id) override;
+
+    /// \brief Calculate the best possible move for the CPU player followed by
+    /// execution of said move with the specified action callback.
+    ///
+    /// \remarks The CPU player plays the following strategy, in the order of
+    /// success (non-NULL result); 1. best_move; 2. edge_move; 3. random_move.
+    virtual void update(nom::real32 delta_time) override;
+
+    virtual void draw(nom::IDrawable::RenderTarget& target) override;
+
+  protected:
     /// \brief Random play.
     ///
     /// \returns BoardTile::null on failure to pick an un-used tile.
-    BoardTile random_move();
+    virtual BoardTile random_move();
+
+    /// \brief Free tile play.
+    ///
+    /// \returns BoardTile::null on failure to pick an un-used tile.
+    virtual BoardTile free_tile_move();
 
     /// \brief Defensive play.
     ///
     /// \returns BoardTile::null on failure to find an empty board edge.
-    BoardTile edge_move();
+    virtual BoardTile edge_move();
 
     /// \brief Calculate a winning play for the CPU player.
     ///
@@ -78,16 +102,7 @@ class CPU_Player
     /// \remarks Iterates through each board position with every card in its
     /// hand until a winning play is found (if any). This is entirely
     /// brute-force (has no true hindsight / strategy).
-    BoardTile best_move();
-
-    /// \brief Calculate the best possible move for the CPU player followed by
-    /// execution of said move with the specified action callback.
-    ///
-    /// \params delta Not implemented.
-    ///
-    /// \remarks The CPU player plays the following strategy, in the order of
-    /// success (non-NULL result); 1. best_move; 2. edge_move; 3. random_move.
-    void update(float delta);
+    virtual BoardTile best_move();
 
   private:
     /// \brief Not implemented; how challenging the CPU player is.
@@ -106,6 +121,11 @@ class CPU_Player
     /// \brief The assigned function to perform when the CPU player is ready to
     /// execute its turn (place a card down).
     action_callback action_;
+
+    /// \brief The unique identifier for the player.
+    PlayerID player_id_;
 };
+
+} // namespace tt
 
 #endif // CPU_PLAYERS_HEADERS defined
