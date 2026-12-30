@@ -130,6 +130,95 @@ tested in its repo.
 
 @.github/version.md
 
+## Release Preparation Workflow
+
+When tasked with preparing a release, follow this GitFlow + Semantic Versioning workflow strictly. Rules in `@.github/version.md` and `@.github/commit.md` apply to every step.
+
+### 1. Branch & State Verification
+
+1. Ensure `git status` is clean with zero untracked or uncommitted files.
+2. Sync `master` and `dev` with `origin`:
+
+```shell
+git checkout master && git pull origin master
+git checkout dev && git pull origin dev
+```
+
+3. Inspect commits since the latest tag (`git describe --tags --abbrev=0`) to determine the next version (`MAJOR.MINOR.PATCH`) per `@.github/version.md`:
+
+	- `feat!`: or `BREAKING CHANGE:` footer -> **MAJOR** (`X.0.0`) (*Note: public API changes in `ttcards` must remain source-compatible unless explicitly authorized*).
+	- `feat:` -> **MINOR** (`x.Y.0`)
+	- `fix:` / `perf:` -> **PATCH** (`x.y.Z`)
+
+### 2. Cut Release Branch & Bump Version
+
+1. Cut the release branch from `dev` without a `v` prefix:
+
+```shell
+git checkout -b release/X.Y.Z dev
+```
+
+2. Update the canonical version number in `cmake/project_version.cmake` so CMake propagates `X.Y.Z` across the build and generated headers.
+
+3. Update `CHANGELOG.md` (if present) under `## [vX.Y.Z] - YYYY-MM-DD`, grouping commits by `Breaking Changes`, `Added`, `Fixed`, and `Changed`.
+
+### 3. Build & Quality Gates (Mandatory)
+
+Before committing or merging, configure and verify both debug and release presets using the vendored `vcpkg` toolchain:
+
+```shell
+cmake -S . --preset debug -DCMAKE_INSTALL_PREFIX
+cmake --build build/debug --target all -j$(nproc)
+
+cmake -S . --preset release-dynamic -DCMAKE_INSTALL_PREFIX=
+cmake --build build/release-dynamic --target all -j$(nproc)
+```
+
+2. **Example Smoke Checks**: Verify all JSON files validate with `json5` or `json` with comments support in the file spec.
+
+3. **Docs Check**: If public headers changed, verify Doxygen builds cleanly (`cmake -S . --preset release-dynamic -DBUILD_DOCS=1 && cmake --build build/release-dynamic --target docs`). Do not stage or commit anything inside `docs/` or `build/`.
+
+### 4. Commit, Merge Locally & Tag
+
+1. Commit the version bump and changelog on `release/X.Y.Z` following the
+**50/72 rule** (`@.github/commit.md`):
+
+```shell
+git add cmake/project_version.cmake CHANGELOG.md
+git commit -m "chore(release): prepare vX.Y.Z"
+```
+
+2. Merge `release/X.Y.Z` locally into `master` with `--no-ff` and create an **annotated** `v`-prefixed tag:
+
+```shell
+git checkout master
+git merge --no-ff release/X.Y.Z -m "chore(release): merge release/X.Y.Z into master"
+git tag -a vX.Y.Z -m "Release vX.Y.Z"
+```
+
+3. Back-merge `release/X.Y.Z` locally into `dev` so `dev` receives the updated `cmake/project_version.cmake` and changelog, then delete the temporary release branch:
+
+```shell
+git checkout dev
+git merge --no-ff release/X.Y.Z -m "chore(release): back-merge release/X.Y.Z into dev"
+git branch -d release/X.Y.Z
+```
+
+4. Push `master`, `dev`, and the `vX.Y.Z` tag **only when explicitly authorized by the user**:
+
+```shell
+git push origin master dev --follow-tags
+```
+
+### 5. Release Guardrails
+
+- **Off-Limits Paths**: Never stage or commit changes in `tmp`, `docs`, `extra`, `build*`, `vcpkg_installed`, or `wiki.git`.
+
+- **Runtime Reports**: Save any release verification or audit notes to `.omp/reports/` (gitignored) rather than leaving scratch files in the repo.
+
+- **Immutability**: Never delete, move, or force-push an existing tag (`@.github/version.md` §3).
+
+
 ## Conventions
 
 - All existing source files must be valid C++14 and must be able to compile
