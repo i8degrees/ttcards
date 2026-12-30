@@ -162,7 +162,7 @@ create_card_renderer(const CardResourceLoader* res, const Card& card)
   RendererInfo caps = context->caps();
 
   if( texture->initialize( caps.optimal_texture_format(),
-      SDL_TEXTUREACCESS_TARGET, texture_dims ) == false )
+      nom::Texture::Access::RenderTarget, texture_dims ) == false )
   {
     NOM_LOG_ERR(  TTCARDS_LOG_CATEGORY_APPLICATION,
                   "Failed to render card:", "failed texture creation." );

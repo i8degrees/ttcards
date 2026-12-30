@@ -46,11 +46,6 @@
       "platform": "(osx & x64), (linux & x64), (windows & x86 & static)"
     },
     {
-      "name": "nomlib",
-      "version>=": "0.14.0",
-      "platform": "(osx & x64), (linux & x64), (windows & x86 & static)"
-    },
-    {
       "name": "sdl2",
       "version>=": "2.0.4",
       "default-features": false,

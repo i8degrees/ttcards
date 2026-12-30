@@ -85,7 +85,7 @@ class GameOverState: public tt::GameState
     /// \brief User events handler for this state.
     void on_user_event(const nom::Event& ev);
 
-    void on_update(nom::real32 delta_time) override;
+    bool on_update(nom::real32 delta_time) override;
     void on_draw(nom::RenderWindow& target) override;
 
     std::shared_ptr<nom::IActionObject>

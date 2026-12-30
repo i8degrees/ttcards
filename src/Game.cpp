@@ -28,7 +28,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ******************************************************************************/
 #include "Game.hpp"
 
-#include <limits.h>
 #include <nomlib/system/filesystem.hpp>
 
 // Private headers
@@ -88,7 +87,7 @@ Game::Game(nom::int32 argc, char* argv[]) :
   debug_game_(false),
   game(this)
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_DEBUG);
   string git_rev = TTCARDS_VERSION_GIT_REV;
   string debug_postfix = "";
 #if !defined(NDEBUG)
@@ -100,37 +99,52 @@ Game::Game(nom::int32 argc, char* argv[]) :
       debug_postfix << "_" << git_rev
       << std::endl;
 
-  //this->state_factory = new States();
-
-  if( nom::init_third_party(0) == false )
+  // Handle application-level help and version before nom::init() so TTcards
+  // presents its own usage and version banner.
+  for( nom::int32 opt = 1; opt < argc; ++opt )
   {
-    nom::DialogMessageBox(  "Critical Error",
-                            "Could not load third party libraries" );
-    exit(NOM_EXIT_FAILURE);
+    if( argv[opt] == nullptr ) {
+      continue;
+    }
+    const std::string arg(argv[opt]);
+    if( arg == "--" ) {
+      break;
+    }
+    if( arg == "-v" || arg == "--version" ) {
+      std::cout << ttcards_version.str() << std::endl;
+      std::exit(NOM_EXIT_SUCCESS);
+    } else if( arg == "-h" || arg == "--help" ) {
+      std::cout << APP_NAME << " usage options:" << std::endl;
+      std::cout << "[ --export <input_filename> <output_filename> ]" << std::endl;
+      std::cout << "[ --config <output_filename> ]" << std::endl;
+      std::cout << "[ --priority LEVEL ] (VERBOSE|DEBUG|INFO|WARN|ERROR|CRITICAL)" << std::endl;
+      std::cout << "[ --ratelimit SECONDS ] (1-999)" << std::endl;
+      std::cout << "[ --no-ratelimit ]" << std::endl;
+      std::cout << "[ -h, --help ]" << std::endl;
+      std::cout << "[ -v, --version ]" << std::endl;
+      std::exit(NOM_EXIT_SUCCESS);
+    }
   }
-  atexit(nom::quit); // Clean up memory associated with nomlib
-
-  nom::init_rand( time(0) );
 
   #if ! defined( NDEBUG )  // Debug target build
     NOM_LOG_INFO( TTCARDS, "DEBUG build" );
 
     // Enable info log level and greater for our engine (deprecated)
-    nom::SDL2Logger::set_logging_priority( NOM, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( NOM, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
 
-    nom::SDL2Logger::set_logging_priority( NOM_LOG_CATEGORY_APPLICATION, nom::LogPriority::NOM_LOG_PRIORITY_INFO );
+    nom::ConsoleLogger::set_priority( NOM_LOG_CATEGORY_APPLICATION, nom::LogPriority::NOM_LOG_PRIORITY_INFO );
 
     // Enable logging of all messages in the game
-    nom::SDL2Logger::set_logging_priority( TTCARDS, nom::LogPriority::NOM_LOG_PRIORITY_VERBOSE );
+    nom::ConsoleLogger::set_priority( TTCARDS, nom::LogPriority::NOM_LOG_PRIORITY_VERBOSE );
 
-    nom::SDL2Logger::set_logging_priority(  TTCARDS_LOG_CATEGORY_APPLICATION,
-                                            LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_APPLICATION,
+                                      LogPriority::NOM_LOG_PRIORITY_DEBUG );
 
-    nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_INPUT, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
-    nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_TEST, nom::LogPriority::NOM_LOG_PRIORITY_INFO );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_INPUT, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_TEST, nom::LogPriority::NOM_LOG_PRIORITY_INFO );
 
-    // nom::SDL2Logger::set_logging_priority(  TTCARDS_LOG_CATEGORY_EVENTS,
-                                            // nom::NOM_LOG_PRIORITY_DEBUG );
+    // nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_EVENTS,
+                                      // nom::NOM_LOG_PRIORITY_DEBUG );
 
     // GameConfig debugging log levels;
     // NOM_LOG_PRIORITY_INFO will log only the file path of the configuration
@@ -138,37 +152,37 @@ Game::Game(nom::int32 argc, char* argv[]) :
     // NOM_LOG_PRIORITY_DEBUG will log just the output data stream
     // NOM_LOG_PRIORITY_VERBOSE will log both the input and output data streams
 
-    nom::SDL2Logger::set_logging_priority(  TTCARDS_LOG_CATEGORY_CFG,
-                                            NOM_LOG_PRIORITY_INFO );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_CFG,
+                                      NOM_LOG_PRIORITY_INFO );
 
     // Enable logging of game state function traces
-    nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_TRACE_STATES, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_TRACE_STATES, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
 
-    nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_GUI, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_GUI, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
 
     // Game states debugging (engine scope)
-    nom::SDL2Logger::set_logging_priority( NOM_LOG_CATEGORY_SYSTEM, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( NOM_LOG_CATEGORY_SYSTEM, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
 
     // Game states debugging (game scope)
-    // nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_CARDS_MENU_STATE, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
-    nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_GAME_OVER_STATE, nom::LogPriority::NOM_LOG_PRIORITY_VERBOSE );
+    // nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_CARDS_MENU_STATE, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_GAME_OVER_STATE, nom::LogPriority::NOM_LOG_PRIORITY_VERBOSE );
 
-    nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_CPU_PLAYER, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_CPU_PLAYER, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
 
-    nom::SDL2Logger::set_logging_priority(  TTCARDS_LOG_CATEGORY_INIT_GAME_STATE,
-                                            NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_INIT_GAME_STATE,
+                                      NOM_LOG_PRIORITY_DEBUG );
 
     // Extended diagnostics of the rendering subsystem; i.e.: allocation
     // counters, etc.
-    // nom::SDL2Logger::set_logging_priority(NOM_LOG_CATEGORY_RENDER, nom::NOM_LOG_PRIORITY_DEBUG);
+    // nom::ConsoleLogger::set_priority(NOM_LOG_CATEGORY_RENDER, nom::NOM_LOG_PRIORITY_DEBUG);
 
     // Animation subsystem
-    // nom::SDL2Logger::set_logging_priority(NOM_LOG_CATEGORY_ACTION, nom::NOM_LOG_PRIORITY_DEBUG);
-    // nom::SDL2Logger::set_logging_priority(NOM_LOG_CATEGORY_ACTION_QUEUE, nom::NOM_LOG_PRIORITY_DEBUG);
-    // nom::SDL2Logger::set_logging_priority(NOM_LOG_CATEGORY_ACTION_PLAYER, nom::NOM_LOG_PRIORITY_DEBUG);
+    // nom::ConsoleLogger::set_priority(NOM_LOG_CATEGORY_ACTION, nom::NOM_LOG_PRIORITY_DEBUG);
+    // nom::ConsoleLogger::set_priority(NOM_LOG_CATEGORY_ACTION_QUEUE, nom::NOM_LOG_PRIORITY_DEBUG);
+    // nom::ConsoleLogger::set_priority(NOM_LOG_CATEGORY_ACTION_PLAYER, nom::NOM_LOG_PRIORITY_DEBUG);
 
     // Extended call stack diagnostics (i.e.: number of initialized Card objects)
-    // nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_TRACE, nom::LogPriority::NOM_LOG_PRIORITY_VERBOSE );
+    // nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_TRACE, nom::LogPriority::NOM_LOG_PRIORITY_VERBOSE );
 
     // Enable event handler queue debugging statistics
     nom::set_hint(NOM_EVENT_QUEUE_STATISTICS, "1");
@@ -178,16 +192,27 @@ Game::Game(nom::int32 argc, char* argv[]) :
     NOM_LOG_INFO( TTCARDS, "RELEASE build" );
 
     // Disable logging of all messages but critical log level (these are fatal)
-    // under the scope of our engine, nomlib.
-    nom::SDL2Logger::set_logging_priority( NOM, nom::LogPriority::NOM_LOG_PRIORITY_CRITICAL );
-
-    // Disable logging of all messages but critical log level (these are fatal)
-    // under the scope of the game.
-    nom::SDL2Logger::set_logging_priority( TTCARDS, nom::LogPriority::NOM_LOG_PRIORITY_CRITICAL );
+    // across engine and game categories.
+    nom::ConsoleLogger::set_all_priorities( nom::LogPriority::NOM_LOG_PRIORITY_CRITICAL );
 
   #endif
 
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE );
+  // Initialize nomlib subsystems and apply engine CLI flags (--priority,
+  // --ratelimit, --no-ratelimit) without changing the working directory.
+  const auto init_result = nom::init( argc, argv, std::cout, std::cerr,
+                                      nom::InitHints::DefaultInit |
+                                      nom::InitHints::NO_CHDIR );
+  if( init_result != nom::InitResult::Ready )
+  {
+    std::exit( init_result == nom::InitResult::Error
+                 ? NOM_EXIT_FAILURE
+                 : NOM_EXIT_SUCCESS );
+  }
+  atexit(nom::quit); // Clean up memory associated with nomlib
+
+  nom::init_rand( time(0) );
+
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_DEBUG );
 
   // Command line arguments
   if ( argc > 1 )
@@ -237,37 +262,17 @@ Game::Game(nom::int32 argc, char* argv[]) :
           NOM_LOG_INFO ( TTCARDS, "Game cards successfully saved at: " + std::string(argv[opt + 2]) );
           exit ( NOM_EXIT_SUCCESS );
         }
-      } else if( std::string(argv[opt]) == "-v" || std::string(argv[opt]) == "--version" ) {
-        std::cout << ttcards_version.str() << std::endl;
-        // TODO: Copyright info
-        std::exit(NOM_EXIT_SUCCESS);
-      } else if( std::string(argv[opt]) == "-h" || std::string(argv[opt]) == "--help" ) {
-
-        std::cout << APP_NAME << " usage options:" << std::endl;
-        std::cout << "[ --export <input_filename> <output_filename> ]" << std::endl;
-        std::cout << "[ --config <output_filename> ]" << std::endl;
-        std::cout << "[ -h, --help ]" << std::endl;
-        std::cout << "[ -v, --version ]" << std::endl;
-        std::exit(NOM_EXIT_SUCCESS);
-      } // end help option
+      }
     } // end for argv[opt] loop
   } // end argc > 1
 
   // Resolve the Resources directory relative to the executable, mirroring the
   // layout used by the nomlib game controller example.
   filesystem::path exe_dir;
-  {
-    char resolved[PATH_MAX];
-    if( ::realpath(argv[0], resolved) != nullptr ) {
-      exe_dir = filesystem::path(resolved).parent_path();
-    } else {
-      filesystem::path argv_path(argv[0]);
-      if( argv_path.is_absolute() ) {
-        exe_dir = argv_path.parent_path();
-      } else {
-        exe_dir = ( filesystem::current_path() / argv_path ).parent_path();
-      }
-    }
+  if( argc > 0 && argv != nullptr && argv[0] != nullptr ) {
+    exe_dir = filesystem::weakly_canonical( filesystem::path(argv[0]) ).parent_path();
+  } else {
+    exe_dir = filesystem::current_path();
   }
 
   const vector<filesystem::path> candidates {
@@ -281,7 +286,7 @@ Game::Game(nom::int32 argc, char* argv[]) :
 
   for( const auto& candidate : candidates ) {
     if( filesystem::exists(candidate) ) {
-      working_directory = candidate.native();
+      working_directory = filesystem::weakly_canonical(candidate).native();
       break;
     }
   }
@@ -311,8 +316,15 @@ Game::Game(nom::int32 argc, char* argv[]) :
 
 Game::~Game()
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_DEBUG );
 
+  if( this->state() != nullptr ) {
+    this->state()->clear();
+    this->state()->update(0.0f);
+    this->state()->set_input_mapper(nullptr);
+  }
+
+  this->input_mapper.remove_event_handler();
   nom::shutdown_game_controller_subsystem();
   this->gui_window_.shutdown();
   nom::shutdown_librocket();
@@ -324,7 +336,7 @@ bool Game::on_init()
   auto& paths = this->game->paths_;
 
   int render_driver = -1;
-  uint32 window_flags = SDL_WINDOW_OPENGL;
+  uint32 window_flags = nom::WINDOW_OPENGL;
   uint32 render_flags = SDL_RENDERER_ACCELERATED;
   bool vsync_hint_result = false;
 
@@ -1079,7 +1091,7 @@ bool Game::on_init()
     __builtin_trap();
   });
 
-  auto platform_key_mod = KMOD_LCTRL;
+  auto platform_key_mod = nom::KeyMod::LCTRL;
 
   if( this->game->debug_game_ == true ) {
     auto jumpto_gameover_state( [=](const nom::Event& evt) {
@@ -1108,53 +1120,54 @@ bool Game::on_init()
     });
 
     state.insert( "jumpto_gameover_state",
-                  nom::KeyboardAction(SDLK_0), jumpto_gameover_state );
+                  nom::KeyboardAction(nom::Key::NUM_0), jumpto_gameover_state );
 
     state.insert( "dump_board",
-                  nom::KeyboardAction(SDLK_BACKSPACE, platform_key_mod),
+                  nom::KeyboardAction(nom::Key::BACKSPACE, platform_key_mod),
                   dump_board );
 
     state.insert( "dump_player1_hand",
-                  nom::KeyboardAction(SDLK_LEFTBRACKET), dump_player1_hand );
+                  nom::KeyboardAction(nom::Key::LEFT_BRACKET), dump_player1_hand );
 
     state.insert( "dump_player2_hand",
-                  nom::KeyboardAction(SDLK_RIGHTBRACKET), dump_player2_hand );
+                  nom::KeyboardAction(nom::Key::RIGHT_BRACKET), dump_player2_hand );
 
     state.insert( "dump_player1_collection",
-                  nom::KeyboardAction(SDLK_LEFTBRACKET, platform_key_mod),
+                  nom::KeyboardAction(nom::Key::LEFT_BRACKET, platform_key_mod),
                   dump_player1_collection );
 
     state.insert( "dump_player2_collection",
-                  nom::KeyboardAction(SDLK_RIGHTBRACKET, platform_key_mod),
+                  nom::KeyboardAction(nom::Key::RIGHT_BRACKET, platform_key_mod),
                   dump_player2_collection );
   } // end if DEBUG_GAME
 
-  state.insert("quit_game", nom::KeyboardAction(SDLK_q), quit_game);
-  state.insert( "toggle_fullscreen", nom::KeyboardAction(SDLK_f, platform_key_mod),
+  state.insert("quit_game", nom::KeyboardAction(nom::Key::Q), quit_game);
+  state.insert( "toggle_fullscreen", nom::KeyboardAction(nom::Key::F, platform_key_mod),
                 toggle_fullscreen );
-  state.insert( "fps_counter", nom::KeyboardAction(SDLK_BACKSLASH),
+  state.insert( "fps_counter", nom::KeyboardAction(nom::Key::BACKSLASH),
                 fps_counter );
-  state.insert( "pause_music", nom::KeyboardAction(SDLK_m, KMOD_LSHIFT),
+  state.insert( "pause_music", nom::KeyboardAction(nom::Key::M, nom::KeyMod::LSHIFT),
                 pause_music );
-  state.insert("mute_volume", nom::KeyboardAction(SDLK_m), mute_volume);
-  state.insert("increase_volume", nom::KeyboardAction(SDLK_PERIOD),
+  state.insert("mute_volume", nom::KeyboardAction(nom::Key::M), mute_volume);
+  state.insert("increase_volume", nom::KeyboardAction(nom::Key::PERIOD),
                increase_volume);
-  state.insert("decrease_volume", nom::KeyboardAction(SDLK_COMMA),
+  state.insert("decrease_volume", nom::KeyboardAction(nom::Key::COMMA),
                decrease_volume);
-  state.insert( "save_screenshot", nom::KeyboardAction(SDLK_F1),
+  state.insert( "save_screenshot", nom::KeyboardAction(nom::Key::F1),
                 save_screenshot );
-  state.insert("reload_config", nom::KeyboardAction(SDLK_r), reload_config);
+  state.insert("reload_config", nom::KeyboardAction(nom::Key::R), reload_config);
 
 #if !defined(NDEBUG)
-  state.insert("debugbreak", nom::KeyboardAction(SDLK_F12), debugbreak);
+  state.insert("debugbreak", nom::KeyboardAction(nom::Key::F12), debugbreak);
 #endif
 
   if( this->game->debug_game_ == true ) {
-    state.insert("state_machine_debug", nom::KeyboardAction(SDLK_s),
+    state.insert("state_machine_debug", nom::KeyboardAction(nom::Key::S),
       state_machine_debug);
   }
 
   this->game->input_mapper.insert( "Game", state, true );
+  this->game->input_mapper.activate( "Game" );
 
   if( this->evt_handler_.enable_game_controller_polling() == false ) {
     NOM_LOG_ERR(  TTCARDS_LOG_CATEGORY_APPLICATION,
@@ -1166,7 +1179,11 @@ bool Game::on_init()
   this->input_mapper.set_event_handler(this->evt_handler_);
   this->game->gui_window_.set_event_handler(this->evt_handler_);
 
+  this->game->state()->set_input_mapper(&this->game->input_mapper);
+  this->register_states();
+
   this->game->set_state(Game::State::MainMenu);
+  this->state_machine().update(0.0f);
 
   // Core game initialization is finished!
   this->window.set_window_title(APP_WINDOW_TITLE);
@@ -1246,6 +1263,53 @@ nom::StateMachine& Game::state_machine()
   return *this->state();
 }
 
+void Game::register_states()
+{
+  using namespace nom;
+
+  this->state_machine().register_state( StateDescriptor {
+    Game::State::MainMenu, NO_STATE,
+    [this](void_ptr) -> IState::unique_ptr {
+      return std::make_unique<MainMenuState>(this->game);
+    }
+  });
+
+  this->state_machine().register_state( StateDescriptor {
+    Game::State::CardsMenu, Game::State::MainMenu,
+    [this](void_ptr) -> IState::unique_ptr {
+      return std::make_unique<CardsMenuState>(this->game);
+    }
+  });
+
+  this->state_machine().register_state( StateDescriptor {
+    Game::State::ConfirmationDialog, Game::State::CardsMenu,
+    [this](void_ptr) -> IState::unique_ptr {
+      return std::make_unique<ConfirmationDialogState>(this->game);
+    }
+  });
+
+  this->state_machine().register_state( StateDescriptor {
+    Game::State::Play, Game::State::MainMenu,
+    [this](void_ptr) -> IState::unique_ptr {
+      return std::make_unique<PlayState>(this->game);
+    }
+  });
+
+  this->state_machine().register_state( StateDescriptor {
+    Game::State::Pause, Game::State::Play,
+    [this](void_ptr) -> IState::unique_ptr {
+      return std::make_unique<PauseState>(this->game);
+    }
+  });
+
+  this->state_machine().register_state( StateDescriptor {
+    Game::State::GameOver, Game::State::MainMenu,
+    [this](void_ptr data) -> IState::unique_ptr {
+      return std::make_unique<GameOverState>(this->game, data);
+    }
+  });
+}
+
 void Game::set_state(nom::uint32 id, nom::void_ptr data)
 {
   switch(id)
@@ -1257,51 +1321,44 @@ void Game::set_state(nom::uint32 id, nom::void_ptr data)
 
     case Game::State::CardsMenu:
     {
-      this->state_machine().set_state(
-        std::make_unique<CardsMenuState>(this->game), data );
+      // Called from MainMenu (new game) and from GameOverState (debug
+      // restart); replace is valid from either and keeps the stack shallow.
+      this->state_machine().replace( Game::State::CardsMenu, data );
     } break;
 
     case Game::State::Play:
     {
-      this->state_machine().set_state(
-        std::make_unique<PlayState>(this->game), data );
+      this->state_machine().replace( Game::State::Play, data );
     } break;
 
     case Game::State::GameOver:
     {
-      this->state_machine().set_state(
-        std::make_unique<GameOverState>(this->game, data), data );
+      this->state_machine().replace( Game::State::GameOver, data );
     } break;
 
     case Game::State::Pause:
     {
-      this->state_machine().set_state(
-        std::make_unique<PauseState>(this->game), data );
+      // Pause is an overlay used from both PlayState and GameOverState.
+      this->state_machine().push_state( Game::State::Pause, data );
     } break;
 
     case Game::State::ConfirmationDialog:
     {
-      this->state_machine().set_state(
-        std::make_unique<ConfirmationDialogState>(this->game), data );
+      // The dialog is an overlay used from both CardsMenuState and
+      // GameOverState, so push_state() is used rather than parent-checked
+      // push().
+      this->state_machine().push_state( Game::State::ConfirmationDialog, data );
     } break;
 
     case Game::State::MainMenu:
     {
-      this->state_machine().set_state(
-        std::make_unique<MainMenuState>(this->game), data );
+      // Clear any active states or overlays and push MainMenu as the root.
+      this->state_machine().clear( data );
+      this->state_machine().push_state( Game::State::MainMenu, data );
     } break;
 #if 0 // not impl yet
     case Game::State::CreditsMenu:
-    {
-      this->state_machine().set_state(
-        std::make_unique<CreditsMenuState>(this->game), data );
-    } break;
-
     case Game::State::OptionsMenu:
-    {
-      this->state_machine().set_state(
-        std::make_unique<OptionsMenuState>(this->game), data );
-    } break;
 #endif
   }
 }
@@ -1885,6 +1942,7 @@ void Game::reload_config()
   // the best way to ensure that everything is reloaded properly with new
   // values applied. This needs more testing in any case!
   this->game->set_state(Game::State::MainMenu);
+  this->state_machine().update(0.0f);
 
   this->game->debug_game_ =
     this->game->config_->get_bool("DEBUG_GAME", false);
@@ -1892,7 +1950,7 @@ void Game::reload_config()
 
 void Game::on_window_shown(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Update simulation at X frames per second; this uses however many CPU
   // cycles necessary to sustain the frame rate.
@@ -1902,7 +1960,7 @@ void Game::on_window_shown(const nom::Event& evt)
 
 void Game::on_window_hidden(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Throttle simulation speed; use less CPU cycles for update
   this->set_show_fps(false);
@@ -1911,7 +1969,7 @@ void Game::on_window_hidden(const nom::Event& evt)
 
 void Game::on_window_minimized(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Throttle simulation speed; use less CPU cycles for update
   this->set_show_fps(false);
@@ -1920,7 +1978,7 @@ void Game::on_window_minimized(const nom::Event& evt)
 
 void Game::on_window_restored(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Update simulation at X frames per second; this uses however many CPU
   // cycles necessary to sustain the frame rate.
@@ -1930,7 +1988,7 @@ void Game::on_window_restored(const nom::Event& evt)
 
 void Game::on_window_keyboard_focus(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Update simulation at X frames per second; this uses however many CPU
   // cycles necessary to sustain the frame rate.
@@ -1942,7 +2000,7 @@ void Game::on_window_keyboard_focus(const nom::Event& evt)
 
 void Game::on_window_keyboard_focus_lost(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Throttle simulation speed; use less CPU cycles for update
   this->set_show_fps(false);
@@ -1953,7 +2011,7 @@ void Game::on_window_keyboard_focus_lost(const nom::Event& evt)
 
 void Game::on_window_mouse_focus(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Update simulation at X frames per second; this uses however many CPU
   // cycles necessary to sustain the frame rate.
@@ -1965,7 +2023,7 @@ void Game::on_window_mouse_focus(const nom::Event& evt)
 
 void Game::on_window_mouse_focus_lost(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Throttle simulation speed; use less CPU cycles for update
   this->set_show_fps(false);

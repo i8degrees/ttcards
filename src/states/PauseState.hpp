@@ -61,7 +61,7 @@ class PauseState: public tt::GameState
     /// \brief The default event handler for this state.
     bool on_event(const nom::Event& ev) override;
 
-    void on_update(nom::real32 delta_time) override;
+    bool on_update(nom::real32 delta_time) override;
     void on_draw(nom::RenderWindow& target) override;
 
     nom::Timer blink_update;

@@ -39,11 +39,9 @@ namespace tt {
 
 /// \brief Base class for game states.
 ///
-/// Mirrors the AppState base class from the nomlib game controller example:
-/// each concrete state holds a non-owning pointer back to Game and declares an
-/// input mapper context key. The existing manual lifecycle management in
-/// on_init/on_exit/on_pause/on_resume is preserved because the installed
-/// nomlib StateMachine does not yet expose set_input_mapper()/input_context().
+/// Each concrete state holds a non-owning pointer back to Game, declares an
+/// input mapper context key, and uses its state id as the stack symbol. Input
+/// contexts are managed by nom::StateMachine::set_input_mapper.
 class GameState: public nom::IState
 {
   public:
@@ -56,6 +54,9 @@ class GameState: public nom::IState
     }
 
     virtual ~GameState() = default;
+
+    /// \brief Stack symbol; the state id is also its symbol.
+    nom::StateSymbol symbol() const override { return this->id(); }
 
     /// \brief Input mapper context key for this state.
     std::string input_context() const override { return this->input_context_; }

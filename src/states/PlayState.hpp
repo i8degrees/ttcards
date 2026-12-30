@@ -58,7 +58,7 @@ class PlayState: public tt::GameState
     void on_pause(nom::void_ptr data) override;
     void on_resume(nom::void_ptr data) override;
 
-    void on_update(float delta_time) override;
+    bool on_update(float delta_time) override;
     void on_draw(nom::RenderWindow& target) override;
 
   private:

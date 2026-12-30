@@ -45,12 +45,12 @@ GameOverState::GameOverState(nom::SDLApp* object, nom::void_ptr state) :
   tt::GameState( object, Game::State::GameOver, "GameOverState" ),
   gameover_state_( *static_cast<nom::uint32_ptr>(state) )
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 GameOverState::~GameOverState()
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   NOM_LOG_DEBUG(  TTCARDS_LOG_CATEGORY_TRACE_STATES, "num_actions:",
                   this->game->actions_.num_actions() );
@@ -128,6 +128,7 @@ void GameOverState::on_init(nom::void_ptr data)
     // So we know something is up
     exit(NOM_EXIT_FAILURE);
   }
+
 
   auto& p1_hand = this->game->hand[PlayerIndex::PLAYER_1];
   auto& p2_hand = this->game->hand[PlayerIndex::PLAYER_2];
@@ -225,20 +226,19 @@ void GameOverState::on_init(nom::void_ptr data)
 #if defined(TTCARDS_ENABLE_AUDIO)
       this->game->cursor_wrong->Play();
 #endif
-      this->game->set_state(Game::State::MainMenu);
     }
   });
 
   // ...Keyboard mappings...
-  state.insert("pause_game", nom::KeyboardAction(SDLK_p), pause_game);
+  state.insert("pause_game", nom::KeyboardAction(nom::Key::P), pause_game);
 
   // Allow game cursor input only when the player has won the current game
   if( this->gameover_state_ == GameOverType::Won ) {
-    state.insert( "move_cursor_left", nom::KeyboardAction(SDLK_LEFT),
+    state.insert( "move_cursor_left", nom::KeyboardAction(nom::Key::LEFT),
                   move_cursor_left );
-    state.insert( "move_cursor_right", nom::KeyboardAction(SDLK_RIGHT),
+    state.insert( "move_cursor_right", nom::KeyboardAction(nom::Key::RIGHT),
                   move_cursor_right );
-    state.insert( "select_cards", nom::KeyboardAction(SDLK_SPACE), select_cards );
+    state.insert( "select_cards", nom::KeyboardAction(nom::Key::SPACE), select_cards );
   }
 
   // ...Mouse button & wheel mappings...
@@ -284,16 +284,13 @@ void GameOverState::on_init(nom::void_ptr data)
       this->game->set_state(Game::State::CardsMenu);
     });
 
-    state.insert("restart_game", nom::KeyboardAction(SDLK_RETURN), restart_game);
+    state.insert("restart_game", nom::KeyboardAction(nom::Key::RETURN), restart_game);
 
     state.insert( "restart_game", nom::GameControllerButtonAction(joystick_id,
                   nom::GameController::BUTTON_BACK), restart_game );
   } // end if DEBUG_GAME
 
-  this->game->input_mapper.erase( this->input_context() );
   this->game->input_mapper.insert( this->input_context(), state, true );
-  this->game->input_mapper.activate_only( this->input_context() );
-  this->game->input_mapper.activate( "Game" );
 
     // ...Initialization of animation sprites...
 
@@ -372,7 +369,7 @@ void GameOverState::on_init(nom::void_ptr data)
 
 void GameOverState::on_exit(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 #if defined(TTCARDS_ENABLE_AUDIO)
   this->game->winning_track->Stop();
 #endif
@@ -397,10 +394,12 @@ void GameOverState::on_resume(nom::void_ptr data)
   this->cursor_.set_frame(INTERFACE_CURSOR_SHOWN);
 
   nom::int32_ptr response = static_cast<nom::int32_ptr> (data);
+  const bool confirmed = (response != nullptr && *response == 1);
+  NOM_DELETE_PTR(response);
 
   // "Yes" to verification of choice; we expect this response to be coming from
   // ConfirmationDialogState.
-  if( response != nullptr && *response == 1 && this->game->state()->current_state_id() == Game::State::GameOver )
+  if( confirmed && this->game->state()->current_state_id() == Game::State::GameOver )
   {
     nom::Event ev;
     ev.type = nom::Event::USER_EVENT;
@@ -412,8 +411,6 @@ void GameOverState::on_resume(nom::void_ptr data)
     this->game->evt_handler_.push_event(ev);
   }
 
-  this->game->input_mapper.activate_only( this->input_context() );
-  this->game->input_mapper.activate( "Game" );
 }
 
 bool GameOverState::on_event(const nom::Event& ev)
@@ -518,11 +515,13 @@ void GameOverState::on_user_event(const nom::Event& ev)
   }
 }
 
-void GameOverState::on_update(nom::real32 delta_time)
+bool GameOverState::on_update(nom::real32 delta_time)
 {
   this->game->gui_window_.update();
 
   this->game->window.update();
+
+  return false;
 }
 
 void GameOverState::on_draw(nom::RenderWindow& target)

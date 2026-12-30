@@ -40,17 +40,17 @@ namespace tt {
 PauseState::PauseState(nom::SDLApp* object) :
   tt::GameState( object, Game::State::Pause, "PauseState" )
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 PauseState::~PauseState()
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 void PauseState::on_init(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   if( this->game->pause_window_.set_context(&this->game->gui_window_) == false )
   {
@@ -81,27 +81,18 @@ void PauseState::on_init(nom::void_ptr data)
   nom::InputActionMapper state;
 
   auto pause_game( [=](const nom::Event& evt) {
-    this->game->state()->pop_state(nullptr);
+    this->game->state_machine().pop();
   });
 
   // ...Keyboard mappings ...
-  state.insert("pause_game", nom::KeyboardAction(SDLK_p), pause_game);
+  state.insert("pause_game", nom::KeyboardAction(nom::Key::P), pause_game);
 
   // ...Joystick mappings ...
   auto& joystick_id = this->game->joystick_id_;
   state.insert( "pause_game", nom::GameControllerButtonAction(joystick_id,
                 nom::GameController::BUTTON_START), pause_game );
 
-  this->game->input_mapper.erase( this->input_context() );
   this->game->input_mapper.insert( this->input_context(), state, true );
-  this->game->input_mapper.activate_only( this->input_context() );
-  this->game->input_mapper.activate( "Game" );
-
-  // Disable all input contexts and leave access to only the global input
-  // mappings
-
-  // this->game->input_mapper.disable();
-  // this->game->input_mapper.activate_only( "Game" );
 
   // Stop updating animations and do not show the game cursor
   this->game->actions_.pause();
@@ -114,7 +105,7 @@ void PauseState::on_init(nom::void_ptr data)
 
 void PauseState::on_exit(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   this->game->pause_window_.close();
 
@@ -128,20 +119,20 @@ void PauseState::on_exit(nom::void_ptr data)
 
 void PauseState::on_pause(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 void PauseState::on_resume(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 bool PauseState::on_event(const nom::Event& ev)
 {
-  return false;
+  return true;
 }
 
-void PauseState::on_update(nom::real32 delta_time)
+bool PauseState::on_update(nom::real32 delta_time)
 {
   this->game->pause_window_.set_title_text("PAUSE");
 
@@ -154,6 +145,8 @@ void PauseState::on_update(nom::real32 delta_time)
   this->game->gui_window_.update();
 
   this->game->window.update();
+
+  return false;
 }
 
 void PauseState::on_draw(nom::RenderWindow& target)

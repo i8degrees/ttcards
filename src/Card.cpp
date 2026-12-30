@@ -55,14 +55,14 @@ Card::Card() :
   card_renderer(nullptr),
   texture_path("\0")
 {
-  NOM_LOG_TRACE_PRIO( TTCARDS_LOG_CATEGORY_TRACE,
-                      NOM_LOG_PRIORITY_VERBOSE );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE,
+                 NOM_LOG_PRIORITY_VERBOSE );
 }
 
 Card::~Card()
 {
-  NOM_LOG_TRACE_PRIO( TTCARDS_LOG_CATEGORY_TRACE,
-                      NOM_LOG_PRIORITY_VERBOSE );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE,
+                 NOM_LOG_PRIORITY_VERBOSE );
 }
 
 nom::Value serialize_card(const Card& card)

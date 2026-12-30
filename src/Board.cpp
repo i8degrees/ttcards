@@ -46,18 +46,18 @@ Board::Board() :
   rules_(nullptr),
   card_res_(nullptr)
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_DEBUG);
 }
 
 Board::~Board()
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_DEBUG);
 }
 
 bool
 Board::initialize(tt::RegionRuleSet* ruleset, CardResourceLoader* res)
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_DEBUG);
 
   this->rules_ = ruleset;
   this->card_res_ = res;

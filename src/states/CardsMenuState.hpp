@@ -62,7 +62,7 @@ class CardsMenuState: public tt::GameState
     void on_pause(nom::void_ptr data) override;
     void on_resume(nom::void_ptr data) override;
 
-    void on_update(nom::real32 delta_time) override;
+    bool on_update(nom::real32 delta_time) override;
     void on_draw(nom::RenderWindow& target) override;
 
     /// \brief Render the player's card sprite.

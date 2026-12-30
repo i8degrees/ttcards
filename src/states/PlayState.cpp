@@ -57,14 +57,14 @@ using namespace nom;
 namespace tt {
 
 PlayState::PlayState(nom::SDLApp* object) :
-  tt::GameState( object, Game::State::Play, "PlayState" )
+  tt::GameState( object, Game::State::Play, "PlayState")
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 PlayState::~PlayState()
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG);
 
   NOM_LOG_DEBUG(  TTCARDS_LOG_CATEGORY_TRACE_STATES, "num_actions:",
                   this->game->actions_.num_actions() );
@@ -72,7 +72,7 @@ PlayState::~PlayState()
 
 void PlayState::on_exit(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   this->game->info_box_.close();
   this->game->debug_box_.close();
@@ -85,7 +85,7 @@ void PlayState::on_exit(nom::void_ptr data)
 
 void PlayState::on_pause(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   if( this->game->info_box_.enabled() == true ) {
     this->game->info_box_.hide();
@@ -98,15 +98,12 @@ void PlayState::on_pause(nom::void_ptr data)
 
 void PlayState::on_resume(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
-
-  this->game->input_mapper.activate_only( this->input_context() );
-  this->game->input_mapper.activate( "Game" );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 void PlayState::on_init(nom::void_ptr data)
 {
-  uint16 platform_key_mod = KMOD_LCTRL;
+  uint16 platform_key_mod = nom::KeyMod::LCTRL;
 
   NOM_ASSERT(this->game != nullptr);
 
@@ -270,15 +267,15 @@ void PlayState::on_init(nom::void_ptr data)
   CREATE_MOVE_TO_KEY_BINDING(move_to_8, 1, 2);
   CREATE_MOVE_TO_KEY_BINDING(move_to_9, 2, 2);
 
-  state.insert("moveto_1", nom::KeyboardAction(SDLK_1), move_to_1);
-  state.insert("moveto_2", nom::KeyboardAction(SDLK_2), move_to_2);
-  state.insert("moveto_3", nom::KeyboardAction(SDLK_3), move_to_3);
-  state.insert("moveto_4", nom::KeyboardAction(SDLK_4), move_to_4);
-  state.insert("moveto_5", nom::KeyboardAction(SDLK_5), move_to_5);
-  state.insert("moveto_6", nom::KeyboardAction(SDLK_6), move_to_6);
-  state.insert("moveto_7", nom::KeyboardAction(SDLK_7), move_to_7);
-  state.insert("moveto_8", nom::KeyboardAction(SDLK_8), move_to_8);
-  state.insert("moveto_9", nom::KeyboardAction(SDLK_9), move_to_9);
+  state.insert("moveto_1", nom::KeyboardAction(nom::Key::NUM_1), move_to_1);
+  state.insert("moveto_2", nom::KeyboardAction(nom::Key::NUM_2), move_to_2);
+  state.insert("moveto_3", nom::KeyboardAction(nom::Key::NUM_3), move_to_3);
+  state.insert("moveto_4", nom::KeyboardAction(nom::Key::NUM_4), move_to_4);
+  state.insert("moveto_5", nom::KeyboardAction(nom::Key::NUM_5), move_to_5);
+  state.insert("moveto_6", nom::KeyboardAction(nom::Key::NUM_6), move_to_6);
+  state.insert("moveto_7", nom::KeyboardAction(nom::Key::NUM_7), move_to_7);
+  state.insert("moveto_8", nom::KeyboardAction(nom::Key::NUM_8), move_to_8);
+  state.insert("moveto_9", nom::KeyboardAction(nom::Key::NUM_9), move_to_9);
 
   // Register event callbacks for our input actions
   auto unlock_card( [=](const nom::Event& evt) {
@@ -313,23 +310,23 @@ void PlayState::on_init(nom::void_ptr data)
     this->game->set_state( Game::State::Pause );
   });
 
-  state.insert( "unlock_card", nom::KeyboardAction(SDLK_x),
+  state.insert( "unlock_card", nom::KeyboardAction(nom::Key::X),
                 unlock_card );
-  state.insert( "lock_card", nom::KeyboardAction(SDLK_SPACE),
+  state.insert( "lock_card", nom::KeyboardAction(nom::Key::SPACE),
                 lock_card );
 
-  state.insert( "move_cursor_up", nom::KeyboardAction(SDLK_UP),
+  state.insert( "move_cursor_up", nom::KeyboardAction(nom::Key::UP),
                 move_cursor_up );
 
   state.insert( "move_cursor_down",
-                nom::KeyboardAction(SDLK_DOWN), move_cursor_down );
+                nom::KeyboardAction(nom::Key::DOWN), move_cursor_down );
 
-  state.insert( "move_cursor_left", nom::KeyboardAction(SDLK_LEFT),
+  state.insert( "move_cursor_left", nom::KeyboardAction(nom::Key::LEFT),
                 move_cursor_left );
-  state.insert( "move_cursor_right", nom::KeyboardAction(SDLK_RIGHT),
+  state.insert( "move_cursor_right", nom::KeyboardAction(nom::Key::RIGHT),
                 move_cursor_right );
 
-  state.insert("pause_game", nom::KeyboardAction(SDLK_p), pause_game);
+  state.insert("pause_game", nom::KeyboardAction(nom::Key::P), pause_game);
 
   // TODO: Declare a debug_state nom::InputMapper var so we can insert said
   // state only when the applicable debug flags are toggled on -- for sake of
@@ -368,10 +365,10 @@ void PlayState::on_init(nom::void_ptr data)
       this->game->cursor_->set_position(cursor_pos);
     });
 
-    state.insert( "control_turn", nom::KeyboardAction(SDLK_e, KMOD_LGUI),
+    state.insert( "control_turn", nom::KeyboardAction(nom::Key::E, nom::KeyMod::LGUI),
                   control_turn );
-    state.insert("skip_turn", nom::KeyboardAction(SDLK_e), skip_turn);
-    state.insert("delete_card", nom::KeyboardAction(SDLK_d), delete_card);
+    state.insert("skip_turn", nom::KeyboardAction(nom::Key::E), skip_turn);
+    state.insert("delete_card", nom::KeyboardAction(nom::Key::D), delete_card);
 
     auto increase_north_rank( [=](const nom::Event& evt) {
       auto player_turn = this->player_turn();
@@ -421,25 +418,25 @@ void PlayState::on_init(nom::void_ptr data)
                             &this->game->hand[player_turn], false, RANK_EAST );
     });
 
-    state.insert( "increase_north_rank", nom::KeyboardAction(SDLK_UP,
-                  KMOD_LSHIFT), increase_north_rank );
-    state.insert( "decrease_north_rank", nom::KeyboardAction(SDLK_UP,
-                  KMOD_LCTRL), decrease_north_rank );
+    state.insert( "increase_north_rank", nom::KeyboardAction(nom::Key::UP,
+                  nom::KeyMod::LSHIFT), increase_north_rank );
+    state.insert( "decrease_north_rank", nom::KeyboardAction(nom::Key::UP,
+                  nom::KeyMod::LCTRL), decrease_north_rank );
 
-    state.insert( "increase_south_rank", nom::KeyboardAction(SDLK_DOWN,
-                  KMOD_LSHIFT), increase_south_rank );
-    state.insert( "decrease_south_rank", nom::KeyboardAction(SDLK_DOWN,
-                  KMOD_LCTRL), decrease_south_rank );
+    state.insert( "increase_south_rank", nom::KeyboardAction(nom::Key::DOWN,
+                  nom::KeyMod::LSHIFT), increase_south_rank );
+    state.insert( "decrease_south_rank", nom::KeyboardAction(nom::Key::DOWN,
+                  nom::KeyMod::LCTRL), decrease_south_rank );
 
-    state.insert( "increase_west_rank", nom::KeyboardAction(SDLK_LEFT,
-                  KMOD_LSHIFT), increase_west_rank );
-    state.insert( "decrease_west_rank", nom::KeyboardAction(SDLK_LEFT,
-                  KMOD_LCTRL), decrease_west_rank );
+    state.insert( "increase_west_rank", nom::KeyboardAction(nom::Key::LEFT,
+                  nom::KeyMod::LSHIFT), increase_west_rank );
+    state.insert( "decrease_west_rank", nom::KeyboardAction(nom::Key::LEFT,
+                  nom::KeyMod::LCTRL), decrease_west_rank );
 
-    state.insert( "increase_east_rank", nom::KeyboardAction(SDLK_RIGHT,
-                  KMOD_LSHIFT), increase_east_rank );
-    state.insert( "decrease_east_rank", nom::KeyboardAction(SDLK_RIGHT,
-                  KMOD_LCTRL), decrease_east_rank );
+    state.insert( "increase_east_rank", nom::KeyboardAction(nom::Key::RIGHT,
+                  nom::KeyMod::LSHIFT), increase_east_rank );
+    state.insert( "decrease_east_rank", nom::KeyboardAction(nom::Key::RIGHT,
+                  nom::KeyMod::LCTRL), decrease_east_rank );
 
     // TODO: Redeclare in game state initialization
     auto cfg = this->game->config_.get();
@@ -478,20 +475,20 @@ void PlayState::on_init(nom::void_ptr data)
     });
 
     // ...Game rules tests...
-    state.insert( "debug_load_combo_rule", nom::KeyboardAction(SDLK_1,
+    state.insert( "debug_load_combo_rule", nom::KeyboardAction(nom::Key::NUM_1,
                   platform_key_mod), debug_load_combo_rule );
-    state.insert( "debug_load_same_rule", nom::KeyboardAction(SDLK_2,
+    state.insert( "debug_load_same_rule", nom::KeyboardAction(nom::Key::NUM_2,
                   platform_key_mod), debug_load_same_rule );
 
-    state.insert( "debug_load_player_win", nom::KeyboardAction(SDLK_9,
+    state.insert( "debug_load_player_win", nom::KeyboardAction(nom::Key::NUM_9,
                   platform_key_mod), debug_load_player_win );
-    state.insert( "debug_load_player_lose", nom::KeyboardAction(SDLK_0,
+    state.insert( "debug_load_player_lose", nom::KeyboardAction(nom::Key::NUM_0,
                   platform_key_mod), debug_load_player_lose );
 
     // ...Game state save && load...
-    state.insert( "debug_quick_save_game", nom::KeyboardAction(SDLK_s,
+    state.insert( "debug_quick_save_game", nom::KeyboardAction(nom::Key::S,
                   platform_key_mod), debug_quick_save_game );
-    state.insert( "debug_quick_load_game", nom::KeyboardAction(SDLK_l,
+    state.insert( "debug_quick_load_game", nom::KeyboardAction(nom::Key::L,
                   platform_key_mod), debug_quick_load_game );
   } // end if DEBUG_GAME
 
@@ -540,10 +537,7 @@ void PlayState::on_init(nom::void_ptr data)
                 nom::GameControllerButtonAction(joystick_id,
                 nom::GameController::BUTTON_START), pause_game );
 
-  this->game->input_mapper.erase(this->input_context());
   this->game->input_mapper.insert(this->input_context(), state, true );
-  this->game->input_mapper.activate_only(this->input_context());
-  this->game->input_mapper.activate("Game");
 
   this->game->triad_->set_frame(0);
   this->game->actions_.run_action(this->game->triad_action_);
@@ -1291,7 +1285,7 @@ void PlayState::update_score()
   }
 }
 
-void PlayState::on_update(nom::real32 delta_time)
+bool PlayState::on_update(nom::real32 delta_time)
 {
   uint32 player_turn = this->player_turn();
 
@@ -1342,6 +1336,8 @@ void PlayState::on_update(nom::real32 delta_time)
   this->game->window.update();
 
   this->check_gameover_conditions();
+
+  return false;
 }
 
 void PlayState::on_draw(nom::RenderWindow& target)

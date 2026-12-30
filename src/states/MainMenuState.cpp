@@ -43,17 +43,17 @@ namespace tt {
 MainMenuState::MainMenuState(nom::SDLApp* object) :
   tt::GameState( object, Game::State::MainMenu, "MainMenuState" )
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 MainMenuState::~MainMenuState()
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 void MainMenuState::on_init(nom::void_ptr data)
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG);
 
   nom::size_type menu_element = 0;
 
@@ -127,10 +127,10 @@ void MainMenuState::on_init(nom::void_ptr data)
 
   // ...Keyboard input mappings...
 
-  state.insert("cursor_prev", nom::KeyboardAction(SDLK_UP), cursor_prev);
-  state.insert("cursor_next", nom::KeyboardAction(SDLK_DOWN), cursor_next);
+  state.insert("cursor_prev", nom::KeyboardAction(nom::Key::UP), cursor_prev);
+  state.insert("cursor_next", nom::KeyboardAction(nom::Key::DOWN), cursor_next);
   state.insert( "confirm_selection",
-                nom::KeyboardAction(SDLK_RETURN), confirm_selection );
+                nom::KeyboardAction(nom::Key::RETURN), confirm_selection );
 
   // ...Mouse wheel input mappings...
 
@@ -155,22 +155,19 @@ void MainMenuState::on_init(nom::void_ptr data)
                 nom::GameControllerButtonAction(joystick_id,
                 nom::GameController::BUTTON_START), confirm_selection );
 
-  this->game->input_mapper.erase(this->input_context());
   this->game->input_mapper.insert(this->input_context(), state, true);
-  this->game->input_mapper.activate_only(this->input_context());
-  this->game->input_mapper.activate("Game");
 }
 
 void MainMenuState::on_exit(nom::void_ptr data)
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG);
 
   this->game->actions_.cancel_actions();
 }
 
 void MainMenuState::on_pause(nom::void_ptr data)
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG);
 
   // Hide the cursor so that it doesn't show up during undesirable states such
   // as during the ConfirmationDialogState or Pause states.
@@ -179,21 +176,19 @@ void MainMenuState::on_pause(nom::void_ptr data)
 
 void MainMenuState::on_resume(nom::void_ptr data)
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG);
 
   // Restore the rendering of the game cursor
   this->game->cursor_->set_frame(INTERFACE_CURSOR_SHOWN);
-
-  // Ensure that the correct input contexts are reset
-  this->game->input_mapper.activate_only(this->input_context());
-  this->game->input_mapper.activate("Game");
 }
 
-void MainMenuState::on_update(nom::real32 delta_time)
+bool MainMenuState::on_update(nom::real32 delta_time)
 {
   this->update_cursor();
 
   this->game->window.update();
+
+  return false;
 }
 
 void MainMenuState::on_draw(nom::RenderWindow& target)

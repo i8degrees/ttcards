@@ -85,6 +85,9 @@ class Game: public nom::SDLApp
     /// \see SDLApp
     void set_state(nom::uint32 id, nom::void_ptr data = nullptr);
 
+    /// \brief Register all game states with the state machine.
+    void register_states();
+
     /// \brief Accessor for the active SDLApp state machine.
     ///
     /// \remarks Mirrors the example App API; the pointer is owned by SDLApp.
@@ -271,16 +274,17 @@ class Game: public nom::SDLApp
 
     // TODO(JEFF): Relocate this enum outside of the class, in a common header
     // file, such as config.hpp, types.hpp or so.
+    // State symbols must be non-zero; 0 is reserved for nom::NO_STATE.
     enum State
     {
-      CardsMenu = 0,
+      CardsMenu = 1,
       Play,
-      GameOver = 2,
+      GameOver,
       Pause,
-      ConfirmationDialog = 4,
+      ConfirmationDialog,
       MainMenu,
       CreditsMenu,
-      OptionsMenu = 7,
+      OptionsMenu,
     };
 
     nom::InputStateMapper input_mapper;

@@ -99,14 +99,16 @@ target_compile_features(ttcards
 if(TTCARDS_ENABLE_AUDIO_UNIT)
   # >> TTCARDS_ENABLE_AUDIO is a compile definition that is likely to go away 
   # >> once it has served its purpose.
-  target_compile_definitions("TTCARDS_ENABLE_AUDIO") # everything
+  target_compile_definitions(ttcards PRIVATE TTCARDS_ENABLE_AUDIO) # everything
   # Just the calls for playing the audio streams
-  target_compile_definitions("TTCARDS_ENABLE_AUDIO_PLAYSTOP")
+  target_compile_definitions(ttcards PRIVATE TTCARDS_ENABLE_AUDIO_PLAYSTOP)
 endif()
+
+get_filename_component(NOMLIB_INCLUDE_ROOT "${nomlib_DIR}/../../../include" ABSOLUTE)
 
 target_include_directories(ttcards
   BEFORE PRIVATE
-    /usr/local/include/nomlib # match installed nomlib headers to linked libs
+    ${NOMLIB_INCLUDE_ROOT} # match installed nomlib headers to linked libs
   PRIVATE
     ${CMAKE_BINARY_DIR} # version.hpp
     ${PROJECT_SOURCE_DIR}/src # game header files
@@ -129,12 +131,10 @@ target_link_libraries(ttcards
   PUBLIC
     nomlib-actions
     nomlib-core
-    nomlib-core
     nomlib-graphics
     nomlib-gui
     nomlib-ptree
     nomlib-serializers
-    nomlib-system
     nomlib-system
   PRIVATE
     $<IF:$<TARGET_EXISTS:SDL2::SDL2>,SDL2::SDL2,SDL2::SDL2-static>

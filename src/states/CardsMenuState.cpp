@@ -40,21 +40,21 @@ using namespace nom;
 namespace tt {
 
 CardsMenuState::CardsMenuState(nom::SDLApp* object) :
-  tt::GameState( object, Game::State::CardsMenu, "CardsMenuState" )
+  tt::GameState( object, Game::State::CardsMenu, "CardsMenuState")
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 CardsMenuState::~CardsMenuState()
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 void CardsMenuState::on_init(nom::void_ptr data)
 {
-  uint16 platform_key_mod = KMOD_LCTRL;
+  uint16 platform_key_mod = nom::KeyMod::LCTRL;
 
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   this->cursor_state_ = 0;
 
@@ -395,34 +395,34 @@ void CardsMenuState::on_init(nom::void_ptr data)
       }
     });
 
-    state.insert( "debug_p1_append_card", nom::KeyboardAction(SDLK_t),
+    state.insert( "debug_p1_append_card", nom::KeyboardAction(nom::Key::T),
                   debug_p1_append_card );
     state.insert( "debug_p1_append_cards",
-                  nom::KeyboardAction(SDLK_t, platform_key_mod),
+                  nom::KeyboardAction(nom::Key::T, platform_key_mod),
                   debug_p1_append_cards );
 
     state.insert( "debug_p1_erase_card",
-                  nom::KeyboardAction(SDLK_d, platform_key_mod),
+                  nom::KeyboardAction(nom::Key::D, platform_key_mod),
                   debug_p1_erase_card );
   }
 
   // ...Keyboard input mappings...
-  state.insert("cursor_prev", nom::KeyboardAction(SDLK_UP), cursor_prev);
-  state.insert("cursor_next", nom::KeyboardAction(SDLK_DOWN), cursor_next);
-  state.insert("prev_page", nom::KeyboardAction(SDLK_LEFT), prev_page);
-  state.insert("next_page", nom::KeyboardAction(SDLK_RIGHT), next_page);
-  state.insert("delete_card", nom::KeyboardAction(SDLK_d), delete_card);
-  state.insert("select_card", nom::KeyboardAction(SDLK_SPACE), select_card);
-  state.insert("start_game", nom::KeyboardAction(SDLK_RETURN), start_game);
+  state.insert("cursor_prev", nom::KeyboardAction(nom::Key::UP), cursor_prev);
+  state.insert("cursor_next", nom::KeyboardAction(nom::Key::DOWN), cursor_next);
+  state.insert("prev_page", nom::KeyboardAction(nom::Key::LEFT), prev_page);
+  state.insert("next_page", nom::KeyboardAction(nom::Key::RIGHT), next_page);
+  state.insert("delete_card", nom::KeyboardAction(nom::Key::D), delete_card);
+  state.insert("select_card", nom::KeyboardAction(nom::Key::SPACE), select_card);
+  state.insert("start_game", nom::KeyboardAction(nom::Key::RETURN), start_game);
 
-  state.insert("save_game0", nom::KeyboardAction(SDLK_1, KMOD_LALT), save_game0);
-  state.insert("save_game1", nom::KeyboardAction(SDLK_2, KMOD_LALT), save_game1);
+  state.insert("save_game0", nom::KeyboardAction(nom::Key::NUM_1, nom::KeyMod::LALT), save_game0);
+  state.insert("save_game1", nom::KeyboardAction(nom::Key::NUM_2, nom::KeyMod::LALT), save_game1);
 
-  state.insert( "load_game0", nom::KeyboardAction(SDLK_1, platform_key_mod),
+  state.insert( "load_game0", nom::KeyboardAction(nom::Key::NUM_1, platform_key_mod),
                 load_game0 );
-  state.insert( "load_game1", nom::KeyboardAction(SDLK_2, platform_key_mod),
+  state.insert( "load_game1", nom::KeyboardAction(nom::Key::NUM_2, platform_key_mod),
                 load_game1);
-  state.insert( "clear_player_hand", nom::KeyboardAction(SDLK_0,
+  state.insert( "clear_player_hand", nom::KeyboardAction(nom::Key::NUM_0,
                 platform_key_mod), clear_player_hand);
 
   // ...Mouse wheel input mappings...
@@ -466,10 +466,7 @@ void CardsMenuState::on_init(nom::void_ptr data)
   state.insert( "start_game", nom::GameControllerButtonAction(joystick_id,
                 nom::GameController::BUTTON_START), start_game );
 
-  this->game->input_mapper.erase(this->input_context());
   this->game->input_mapper.insert(this->input_context(), state, true);
-  this->game->input_mapper.activate_only(this->input_context());
-  this->game->input_mapper.activate("Game");
 
   this->game->cards_menu_.show();
 
@@ -488,7 +485,7 @@ void CardsMenuState::on_init(nom::void_ptr data)
 
 void CardsMenuState::on_exit(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   this->game->cards_menu_.close();
   Rocket::Core::Factory::ClearStyleSheetCache();
@@ -499,7 +496,7 @@ void CardsMenuState::on_exit(nom::void_ptr data)
 
 void CardsMenuState::on_pause(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   // Hide the cursor so that it doesn't show up during undesirable states such
   // as during the ConfirmationDialogState or Pause states.
@@ -508,23 +505,19 @@ void CardsMenuState::on_pause(nom::void_ptr data)
 
 void CardsMenuState::on_resume(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   // Restore the rendering of the game cursor
   this->game->cursor_->set_frame(INTERFACE_CURSOR_SHOWN);
 
-  // Ensure that the correct input contexts are reset
-  this->game->input_mapper.activate_only(this->input_context());
-  this->game->input_mapper.activate("Game");
-
   // Response from the previous game state
   nom::int32_ptr response = static_cast<nom::int32_ptr>(data);
+  const bool confirmed = (response != nullptr && *response == 1);
+  NOM_DELETE_PTR(response);
 
   // User is happy with their cards -- let's play! Response from
   // ConfirmationDialogState was 'yes'
-  if( response != nullptr && *response == 1 ) {
-
-    NOM_DELETE_PTR(response);
+  if( confirmed ) {
 
     auto p1_db = this->game->cards_db_[PlayerIndex::PLAYER_1].get();
     auto& p1_hand = this->game->hand[PlayerIndex::PLAYER_1];
@@ -548,7 +541,7 @@ void CardsMenuState::on_resume(nom::void_ptr data)
   } // end if response was YES
 }
 
-void CardsMenuState::on_update(nom::real32 delta_time)
+bool CardsMenuState::on_update(nom::real32 delta_time)
 {
   this->update_cursor();
 
@@ -556,6 +549,8 @@ void CardsMenuState::on_update(nom::real32 delta_time)
   this->game->gui_window_.update();
 
   this->update_page_indicators();
+
+  return false;
 }
 
 void CardsMenuState::on_draw(nom::RenderWindow& target)

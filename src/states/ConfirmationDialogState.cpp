@@ -38,17 +38,17 @@ namespace tt {
 ConfirmationDialogState::ConfirmationDialogState(nom::SDLApp* object) :
   tt::GameState( object, Game::State::ConfirmationDialog, "ConfirmationDialogState" )
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 ConfirmationDialogState::~ConfirmationDialogState()
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 void ConfirmationDialogState::on_init( nom::void_ptr data )
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   if( this->game->question_box_.set_context(&this->game->gui_window_) == false )
   {
@@ -140,7 +140,7 @@ void ConfirmationDialogState::on_init( nom::void_ptr data )
   });
 
   auto cancel( [=](const nom::Event& evt) {
-    this->game->state()->pop_state(nullptr);
+    this->game->state_machine().pop();
   });
 
   // Equivalent to 'cursor_prev' and 'cursor_next' actions
@@ -155,11 +155,11 @@ void ConfirmationDialogState::on_init( nom::void_ptr data )
 
   // ...Keyboard mappings...
 
-  state.insert("cursor_prev", nom::KeyboardAction(SDLK_UP), cursor_prev);
-  state.insert("cursor_next", nom::KeyboardAction(SDLK_DOWN), cursor_next);
-  state.insert("select", nom::KeyboardAction(SDLK_SPACE), select);
-  state.insert("select", nom::KeyboardAction(SDLK_RETURN), select);
-  state.insert("cancel", nom::KeyboardAction(SDLK_ESCAPE), cancel);
+  state.insert("cursor_prev", nom::KeyboardAction(nom::Key::UP), cursor_prev);
+  state.insert("cursor_next", nom::KeyboardAction(nom::Key::DOWN), cursor_next);
+  state.insert("select", nom::KeyboardAction(nom::Key::SPACE), select);
+  state.insert("select", nom::KeyboardAction(nom::Key::RETURN), select);
+  state.insert("cancel", nom::KeyboardAction(nom::Key::ESCAPE), cancel);
 
   // ...Mouse button && wheel mappings...
   state.insert( "click", nom::MouseButtonAction(nom::LEFT_MOUSE_BUTTON,
@@ -188,20 +188,16 @@ void ConfirmationDialogState::on_init( nom::void_ptr data )
   state.insert( "cancel", nom::GameControllerButtonAction(joystick_id,
                 nom::GameController::BUTTON_B), cancel );
 
-  this->game->input_mapper.erase(this->input_context());
   this->game->input_mapper.insert(this->input_context(), state, true);
 
   // FIXME:
   // this->game->input_mapper.insert( this->input_context(), key_bindings, true );
   // this->game->input_mapper.insert( this->input_context(), gamepad_bindings, true );
-
-  this->game->input_mapper.activate_only(this->input_context());
-  this->game->input_mapper.activate("Game");
 }
 
 void ConfirmationDialogState::on_exit( nom::void_ptr data )
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   this->game->question_box_.close();
   Rocket::Core::Factory::ClearStyleSheetCache();
@@ -210,10 +206,12 @@ void ConfirmationDialogState::on_exit( nom::void_ptr data )
 
 void ConfirmationDialogState::on_resume( nom::void_ptr data )
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
+}
 
-  this->game->input_mapper.activate_only( this->input_context() );
-  this->game->input_mapper.activate( "Game" );
+bool ConfirmationDialogState::on_event( const nom::Event& )
+{
+  return true;
 }
 
 void ConfirmationDialogState::on_mouse_button_up(const nom::Event& ev)
@@ -275,11 +273,13 @@ void ConfirmationDialogState::on_mouse_button_dblclick(const nom::Event& ev)
   }
 }
 
-void ConfirmationDialogState::on_update( float delta_time )
+bool ConfirmationDialogState::on_update( float delta_time )
 {
   this->game->gui_window_.update();
 
   this->game->window.update();
+
+  return false;
 }
 
 void ConfirmationDialogState::on_draw( nom::RenderWindow& target )
@@ -311,7 +311,9 @@ void ConfirmationDialogState::send_response()
 #endif
   }
 
-  this->game->state()->pop_state(response);
+  // Resume the previous state (CardsMenuState or GameOverState). The previous
+  // state receives the response pointer and is responsible for deleting it.
+  this->game->state_machine().pop(response);
 }
 
 } // namespace tt
