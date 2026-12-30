@@ -30,6 +30,7 @@
 - Migrated the audio subsystem from legacy pre-v0.14 `nom::AudioDevice`/`nom::Listener`/`nom::SoundBuffer`/`nom::Music` to `nom::audio` v2 (`init_audio`, `shutdown_audio`, `AudioDeviceLocator`, `SoundManager`, and `nom::audio::Sound` for WAV SFX and streaming OGG tracks).
 - Added `Game::play_sound()`, `Game::play_music()`, and `Game::stop_music()` helpers, added steady-clock frame-delta `audio_dev_->update()` in `Game::Run()`, migrated mute/pause/volume controls to `IAudioDevice` (normalizing legacy `0..100` `AUDIO_VOLUME` configs to `0.0..1.0`), and updated all state audio call sites.
 - Fixed silent audio playback on startup: updated `GameConfig::get_real32()` and `GameConfig::get_real64()` to handle integer-typed `nom::Value` entries (preventing whole-number JSON values such as `"AUDIO_VOLUME": 50.0` from returning `0.0f` and muting master volume), validated loaded sound metadata in `Game::load_sound()`, and flushed `audio_dev_->update(0.0f)` in `Game::play_sound()`/`play_music()` so short SFX attach at `0.0s` with immediate `AL_GAIN`.
+- Paused active music tracks (`theme_track_` / `winning_track`) upon entering `PauseState` and resumed them on exit without overriding tracks manually paused beforehand.
 
 ### State machine
 - Introduced a common `GameState` base class and modernized state creation in `Game::set_state()` from raw `new`/typedef pointer aliases to `std::make_unique`.

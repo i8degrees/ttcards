@@ -84,6 +84,26 @@ void PauseState::on_init(nom::void_ptr data)
   this->game->actions_.pause();
   this->game->cursor_->set_frame(INTERFACE_CURSOR_HIDDEN);
 
+#if defined(TTCARDS_ENABLE_AUDIO)
+  if( this->game->audio_dev_ != nullptr ) {
+    if( this->game->theme_track_ != nullptr &&
+        this->game->audio_dev_->playback_state(this->game->theme_track_) ==
+          nom::audio::SOURCE_STATE_PLAYING )
+    {
+      this->game->audio_dev_->pause(this->game->theme_track_);
+      this->paused_theme_track_ = true;
+    }
+
+    if( this->game->winning_track != nullptr &&
+        this->game->audio_dev_->playback_state(this->game->winning_track) ==
+          nom::audio::SOURCE_STATE_PLAYING )
+    {
+      this->game->audio_dev_->pause(this->game->winning_track);
+      this->paused_winning_track_ = true;
+    }
+  }
+#endif
+
   this->game->pause_window_.set_title_text("PAUSE");
   this->game->pause_window_.set_message_text( tt::version_string() );
   this->game->pause_window_.show();
@@ -117,6 +137,30 @@ void PauseState::on_exit(nom::void_ptr data)
   // Resume updating animations and show the game cursor
   this->game->cursor_->set_frame(INTERFACE_CURSOR_SHOWN);
   this->game->actions_.resume();
+
+#if defined(TTCARDS_ENABLE_AUDIO)
+  if( this->game->audio_dev_ != nullptr ) {
+    if( this->paused_theme_track_ &&
+        this->game->theme_track_ != nullptr &&
+        this->game->audio_dev_->playback_state(this->game->theme_track_) ==
+          nom::audio::SOURCE_STATE_PAUSED )
+    {
+      this->game->audio_dev_->set_playback_state(
+        this->game->theme_track_, nom::audio::SOURCE_STATE_PLAYING );
+    }
+    this->paused_theme_track_ = false;
+
+    if( this->paused_winning_track_ &&
+        this->game->winning_track != nullptr &&
+        this->game->audio_dev_->playback_state(this->game->winning_track) ==
+          nom::audio::SOURCE_STATE_PAUSED )
+    {
+      this->game->audio_dev_->set_playback_state(
+        this->game->winning_track, nom::audio::SOURCE_STATE_PLAYING );
+    }
+    this->paused_winning_track_ = false;
+  }
+#endif
 }
 
 void PauseState::on_pause(nom::void_ptr data)

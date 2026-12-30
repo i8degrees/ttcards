@@ -69,6 +69,11 @@ class PauseState: public tt::GameState
     nom::Timer blink_update;
     bool blink_text;
 
+#if defined(TTCARDS_ENABLE_AUDIO)
+    bool paused_theme_track_ = false;
+    bool paused_winning_track_ = false;
+#endif
+
     /// \brief Overlay that is rendered on top of other states.
     std::unique_ptr<nom::Sprite> overlay_sprite_;
 };
