@@ -57,15 +57,14 @@ using namespace nom;
 namespace tt {
 
 PlayState::PlayState(nom::SDLApp* object) :
-  nom::IState(Game::State::Play),
-  game( NOM_SCAST(Game*, object) )
+  tt::GameState( object, Game::State::Play, "PlayState")
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 PlayState::~PlayState()
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG);
 
   NOM_LOG_DEBUG(  TTCARDS_LOG_CATEGORY_TRACE_STATES, "num_actions:",
                   this->game->actions_.num_actions() );
@@ -73,7 +72,7 @@ PlayState::~PlayState()
 
 void PlayState::on_exit(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   this->game->info_box_.close();
   this->game->debug_box_.close();
@@ -86,7 +85,7 @@ void PlayState::on_exit(nom::void_ptr data)
 
 void PlayState::on_pause(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   if( this->game->info_box_.enabled() == true ) {
     this->game->info_box_.hide();
@@ -99,16 +98,11 @@ void PlayState::on_pause(nom::void_ptr data)
 
 void PlayState::on_resume(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
-
-  this->game->input_mapper.activate_only( "PlayState" );
-  this->game->input_mapper.activate( "Game" );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 void PlayState::on_init(nom::void_ptr data)
 {
-  uint16 platform_key_mod = KMOD_LCTRL;
-
   NOM_ASSERT(this->game != nullptr);
 
   this->game->board_.reset( new Board() );
@@ -256,8 +250,23 @@ void PlayState::on_init(nom::void_ptr data)
   // Convert to milliseconds
   this->cpu_hand_delay_seconds_ = this->cpu_hand_delay_seconds_ * 1000;
 
-  // this->game->input_mapper.clear();
-  nom::InputActionMapper state;
+  this->install_input_bindings();
+
+  this->game->triad_->set_frame(0);
+  this->game->actions_.run_action(this->game->triad_action_);
+
+  // ...Initialization of animation sprites...
+
+  this->flash_action_sprite_ = std::make_shared<Sprite>();
+  if( this->flash_action_sprite_ != nullptr ) {
+    this->flash_action_sprite_->init_with_color(Color4i::White, CARD_DIMS);
+    this->flash_action_sprite_->set_alpha(Color4i::ALPHA_TRANSPARENT);
+  }
+}
+
+void PlayState::init_input_bindings(nom::InputActionMapper& state)
+{
+  uint16 platform_key_mod = nom::KeyMod::LCTRL;
 
   // ...Keyboard mappings...
 
@@ -271,15 +280,15 @@ void PlayState::on_init(nom::void_ptr data)
   CREATE_MOVE_TO_KEY_BINDING(move_to_8, 1, 2);
   CREATE_MOVE_TO_KEY_BINDING(move_to_9, 2, 2);
 
-  state.insert("moveto_1", nom::KeyboardAction(SDLK_1), move_to_1);
-  state.insert("moveto_2", nom::KeyboardAction(SDLK_2), move_to_2);
-  state.insert("moveto_3", nom::KeyboardAction(SDLK_3), move_to_3);
-  state.insert("moveto_4", nom::KeyboardAction(SDLK_4), move_to_4);
-  state.insert("moveto_5", nom::KeyboardAction(SDLK_5), move_to_5);
-  state.insert("moveto_6", nom::KeyboardAction(SDLK_6), move_to_6);
-  state.insert("moveto_7", nom::KeyboardAction(SDLK_7), move_to_7);
-  state.insert("moveto_8", nom::KeyboardAction(SDLK_8), move_to_8);
-  state.insert("moveto_9", nom::KeyboardAction(SDLK_9), move_to_9);
+  state.insert("moveto_1", nom::KeyboardAction(nom::Key::NUM_1), move_to_1);
+  state.insert("moveto_2", nom::KeyboardAction(nom::Key::NUM_2), move_to_2);
+  state.insert("moveto_3", nom::KeyboardAction(nom::Key::NUM_3), move_to_3);
+  state.insert("moveto_4", nom::KeyboardAction(nom::Key::NUM_4), move_to_4);
+  state.insert("moveto_5", nom::KeyboardAction(nom::Key::NUM_5), move_to_5);
+  state.insert("moveto_6", nom::KeyboardAction(nom::Key::NUM_6), move_to_6);
+  state.insert("moveto_7", nom::KeyboardAction(nom::Key::NUM_7), move_to_7);
+  state.insert("moveto_8", nom::KeyboardAction(nom::Key::NUM_8), move_to_8);
+  state.insert("moveto_9", nom::KeyboardAction(nom::Key::NUM_9), move_to_9);
 
   // Register event callbacks for our input actions
   auto unlock_card( [=](const nom::Event& evt) {
@@ -314,35 +323,24 @@ void PlayState::on_init(nom::void_ptr data)
     this->game->set_state( Game::State::Pause );
   });
 
-  state.insert( "unlock_card", nom::KeyboardAction(SDLK_x),
+  state.insert( "unlock_card", nom::KeyboardAction(nom::Key::X),
                 unlock_card );
-  state.insert( "lock_card", nom::KeyboardAction(SDLK_SPACE),
+  state.insert( "lock_card", nom::KeyboardAction(nom::Key::SPACE),
                 lock_card );
 
-  state.insert( "move_cursor_up", nom::KeyboardAction(SDLK_UP),
+  state.insert( "move_cursor_up", nom::KeyboardAction(nom::Key::UP),
                 move_cursor_up );
 
   state.insert( "move_cursor_down",
-                nom::KeyboardAction(SDLK_DOWN), move_cursor_down );
+                nom::KeyboardAction(nom::Key::DOWN), move_cursor_down );
 
-  state.insert( "move_cursor_left", nom::KeyboardAction(SDLK_LEFT),
+  state.insert( "move_cursor_left", nom::KeyboardAction(nom::Key::LEFT),
                 move_cursor_left );
-  state.insert( "move_cursor_right", nom::KeyboardAction(SDLK_RIGHT),
+  state.insert( "move_cursor_right", nom::KeyboardAction(nom::Key::RIGHT),
                 move_cursor_right );
 
-  state.insert("pause_game", nom::KeyboardAction(SDLK_p), pause_game);
+  state.insert("pause_game", nom::KeyboardAction(nom::Key::P), pause_game);
 
-  // TODO: Declare a debug_state nom::InputMapper var so we can insert said
-  // state only when the applicable debug flags are toggled on -- for sake of
-  // cleanliness:
-  //
-  // debug_state.insert( "action", action, action_callback );
-  // // ...and so on
-  //
-  // #if defined( TTCARDS_DEBUG_PLAY_STATE )
-  //  this->game->input_mapper.insert( "DebugPlayState", debug_state, true );
-  // #endif
-  //
   if( this->game->debug_game_ == true ) {
 
     auto control_turn( [=](const nom::Event& evt) {
@@ -369,10 +367,10 @@ void PlayState::on_init(nom::void_ptr data)
       this->game->cursor_->set_position(cursor_pos);
     });
 
-    state.insert( "control_turn", nom::KeyboardAction(SDLK_e, KMOD_LGUI),
+    state.insert( "control_turn", nom::KeyboardAction(nom::Key::E, nom::KeyMod::LGUI),
                   control_turn );
-    state.insert("skip_turn", nom::KeyboardAction(SDLK_e), skip_turn);
-    state.insert("delete_card", nom::KeyboardAction(SDLK_d), delete_card);
+    state.insert("skip_turn", nom::KeyboardAction(nom::Key::E), skip_turn);
+    state.insert("delete_card", nom::KeyboardAction(nom::Key::D), delete_card);
 
     auto increase_north_rank( [=](const nom::Event& evt) {
       auto player_turn = this->player_turn();
@@ -422,28 +420,26 @@ void PlayState::on_init(nom::void_ptr data)
                             &this->game->hand[player_turn], false, RANK_EAST );
     });
 
-    state.insert( "increase_north_rank", nom::KeyboardAction(SDLK_UP,
-                  KMOD_LSHIFT), increase_north_rank );
-    state.insert( "decrease_north_rank", nom::KeyboardAction(SDLK_UP,
-                  KMOD_LCTRL), decrease_north_rank );
+    state.insert( "increase_north_rank", nom::KeyboardAction(nom::Key::UP,
+                  nom::KeyMod::LSHIFT), increase_north_rank );
+    state.insert( "decrease_north_rank", nom::KeyboardAction(nom::Key::UP,
+                  nom::KeyMod::LCTRL), decrease_north_rank );
 
-    state.insert( "increase_south_rank", nom::KeyboardAction(SDLK_DOWN,
-                  KMOD_LSHIFT), increase_south_rank );
-    state.insert( "decrease_south_rank", nom::KeyboardAction(SDLK_DOWN,
-                  KMOD_LCTRL), decrease_south_rank );
+    state.insert( "increase_south_rank", nom::KeyboardAction(nom::Key::DOWN,
+                  nom::KeyMod::LSHIFT), increase_south_rank );
+    state.insert( "decrease_south_rank", nom::KeyboardAction(nom::Key::DOWN,
+                  nom::KeyMod::LCTRL), decrease_south_rank );
 
-    state.insert( "increase_west_rank", nom::KeyboardAction(SDLK_LEFT,
-                  KMOD_LSHIFT), increase_west_rank );
-    state.insert( "decrease_west_rank", nom::KeyboardAction(SDLK_LEFT,
-                  KMOD_LCTRL), decrease_west_rank );
+    state.insert( "increase_west_rank", nom::KeyboardAction(nom::Key::LEFT,
+                  nom::KeyMod::LSHIFT), increase_west_rank );
+    state.insert( "decrease_west_rank", nom::KeyboardAction(nom::Key::LEFT,
+                  nom::KeyMod::LCTRL), decrease_west_rank );
 
-    state.insert( "increase_east_rank", nom::KeyboardAction(SDLK_RIGHT,
-                  KMOD_LSHIFT), increase_east_rank );
-    state.insert( "decrease_east_rank", nom::KeyboardAction(SDLK_RIGHT,
-                  KMOD_LCTRL), decrease_east_rank );
+    state.insert( "increase_east_rank", nom::KeyboardAction(nom::Key::RIGHT,
+                  nom::KeyMod::LSHIFT), increase_east_rank );
+    state.insert( "decrease_east_rank", nom::KeyboardAction(nom::Key::RIGHT,
+                  nom::KeyMod::LCTRL), decrease_east_rank );
 
-    // TODO: Redeclare in game state initialization
-    auto cfg = this->game->config_.get();
     auto& paths = this->game->paths_;
 
     auto debug_load_combo_rule( [=](const nom::Event& evt) mutable {
@@ -479,20 +475,20 @@ void PlayState::on_init(nom::void_ptr data)
     });
 
     // ...Game rules tests...
-    state.insert( "debug_load_combo_rule", nom::KeyboardAction(SDLK_1,
+    state.insert( "debug_load_combo_rule", nom::KeyboardAction(nom::Key::NUM_1,
                   platform_key_mod), debug_load_combo_rule );
-    state.insert( "debug_load_same_rule", nom::KeyboardAction(SDLK_2,
+    state.insert( "debug_load_same_rule", nom::KeyboardAction(nom::Key::NUM_2,
                   platform_key_mod), debug_load_same_rule );
 
-    state.insert( "debug_load_player_win", nom::KeyboardAction(SDLK_9,
+    state.insert( "debug_load_player_win", nom::KeyboardAction(nom::Key::NUM_9,
                   platform_key_mod), debug_load_player_win );
-    state.insert( "debug_load_player_lose", nom::KeyboardAction(SDLK_0,
+    state.insert( "debug_load_player_lose", nom::KeyboardAction(nom::Key::NUM_0,
                   platform_key_mod), debug_load_player_lose );
 
     // ...Game state save && load...
-    state.insert( "debug_quick_save_game", nom::KeyboardAction(SDLK_s,
+    state.insert( "debug_quick_save_game", nom::KeyboardAction(nom::Key::S,
                   platform_key_mod), debug_quick_save_game );
-    state.insert( "debug_quick_load_game", nom::KeyboardAction(SDLK_l,
+    state.insert( "debug_quick_load_game", nom::KeyboardAction(nom::Key::L,
                   platform_key_mod), debug_quick_load_game );
   } // end if DEBUG_GAME
 
@@ -511,50 +507,34 @@ void PlayState::on_init(nom::void_ptr data)
                 move_cursor_down );
 
   // ...Joystick input mappings...
-  auto& joystick_id = this->game->joystick_id_;
+  for( const auto joystick_id : this->game->connected_controller_ids() ) {
+    state.insert( "unlock_card",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_B), unlock_card );
 
-  state.insert( "unlock_card",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_B), unlock_card );
+    state.insert( "lock_card",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_A), lock_card );
 
-  state.insert( "lock_card",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_A), lock_card );
+    state.insert( "move_cursor_up",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_UP), move_cursor_up );
 
-  state.insert( "move_cursor_up",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_UP), move_cursor_up );
+    state.insert( "move_cursor_down",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_DOWN), move_cursor_down );
 
-  state.insert( "move_cursor_down",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_DOWN), move_cursor_down );
+    state.insert( "move_cursor_left",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_LEFT), move_cursor_left );
 
-  state.insert( "move_cursor_left",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_LEFT), move_cursor_left );
+    state.insert( "move_cursor_right",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_RIGHT), move_cursor_right );
 
-  state.insert( "move_cursor_right",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_RIGHT), move_cursor_right );
-
-  state.insert( "pause_game",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_START), pause_game );
-
-  this->game->input_mapper.erase("PlayState");
-  this->game->input_mapper.insert("PlayState", state, true );
-  this->game->input_mapper.activate_only("PlayState");
-  this->game->input_mapper.activate("Game");
-
-  this->game->triad_->set_frame(0);
-  this->game->actions_.run_action(this->game->triad_action_);
-
-  // ...Initialization of animation sprites...
-
-  this->flash_action_sprite_ = std::make_shared<Sprite>();
-  if( this->flash_action_sprite_ != nullptr ) {
-    this->flash_action_sprite_->init_with_color(Color4i::White, CARD_DIMS);
-    this->flash_action_sprite_->set_alpha(Color4i::ALPHA_TRANSPARENT);
+    state.insert( "pause_game",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_START), pause_game );
   }
 }
 
@@ -562,7 +542,7 @@ void PlayState::on_init(nom::void_ptr data)
 
 bool PlayState::on_event(const nom::Event& ev)
 {
-  return false;
+  return GameState::on_event(ev);
 }
 
 void PlayState::on_mouse_button_down(const nom::Event& ev)
@@ -609,9 +589,9 @@ void PlayState::on_mouse_button_down(const nom::Event& ev)
       this->game->hand[player_turn].set_position(idx);
 
       this->game->cursor_->set_position( Point2i(this->player_cursor_coords_[ player_turn ].x, this->player_cursor_coords_[ player_turn ].y + ( CARD_HEIGHT / 2 ) * idx) );
-
-      this->game->cursor_move->Play();
-
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_move);
+#endif
       // We must break the loop here upon the end of a matching coords check
       // in order to prevent a nasty "last card stays permanently selected"
       // bug from cropping back up!
@@ -755,8 +735,9 @@ void PlayState::unlock_selected_card()
   this->reset_cursor();
 
   this->lock_cursor(false);
-
-  this->game->cursor_cancel->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+  this->game->play_sound(this->game->cursor_cancel);
+#endif
 }
 
 void PlayState::lock_selected_card()
@@ -806,7 +787,9 @@ void PlayState::move_to(const nom::Point2i& rel_board_pos)
   // Audible indicator that the move is **not** allowed
   if( this->game->board_->status(rel_board_pos) != BAD_CARD_ID ) {
     // Move is not allowed; card exists
-    this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+    this->game->play_sound(this->game->cursor_wrong);
+#endif
     return; // Do not end turn
   }
 
@@ -887,8 +870,9 @@ PlayState::flip_cards(  const nom::Point2i& rel_board_pos,
       this->game->board_->flip_card(gpos, player_id);
 
       this->update_score();
-      this->game->card_flip->Play();
-
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->card_flip);
+#endif
       if( tt::is_card_rule_set(&rules, CardRule::COMBO_RULE) == true ) {
 
         // Do a second round of flippable cards check for the COMBO rule-set
@@ -932,7 +916,9 @@ PlayState::flip_cards(  const nom::Point2i& rel_board_pos,
             this->game->board_->flip_card(tgpos, player_id);
 
             this->update_score();
-            this->game->card_flip->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+            this->game->play_sound(this->game->card_flip);
+#endif
           });
         } // end inner for loop (additional flips)
       } // end if combo rule is in effect
@@ -1045,9 +1031,9 @@ PlayState::move_card_up_action( const nom::Point2i& rel_board_pos,
                                           move_card_down } );
   NOM_ASSERT(move_card_sequence != nullptr);
   move_card_sequence->set_name("move_card_up");
-
-  this->game->card_place->Play();
-
+#if defined(TTCARDS_ENABLE_AUDIO)
+  this->game->play_sound(this->game->card_place);
+#endif
   auto remove_card_up_action =
     nom::create_action<RemoveAction>(move_card_up);
   NOM_ASSERT(remove_card_up_action != nullptr);
@@ -1127,8 +1113,9 @@ void PlayState::move_cursor_left()
       this->game->cursor_->translate(move_to_offset);
     }
   }
-
-  this->game->cursor_move->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+  this->game->play_sound(this->game->cursor_move);
+#endif
 }
 
 void PlayState::move_cursor_right()
@@ -1146,8 +1133,9 @@ void PlayState::move_cursor_right()
       this->game->cursor_->translate(move_to_offset);
     }
   }
-
-  this->game->cursor_move->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+  this->game->play_sound(this->game->cursor_move);
+#endif
 }
 
 void PlayState::move_cursor_up()
@@ -1181,7 +1169,9 @@ void PlayState::move_cursor_up()
       this->game->cursor_->translate(move_to_offset);
     }
   }
-  this->game->cursor_move->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+  this->game->play_sound(this->game->cursor_move);
+#endif
 }
 
 void PlayState::move_cursor_down()
@@ -1217,7 +1207,9 @@ void PlayState::move_cursor_down()
       this->game->cursor_->translate(move_to_offset);
     }
   }
-  this->game->cursor_move->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+  this->game->play_sound(this->game->cursor_move);
+#endif
 }
 
 void PlayState::update_cursor()
@@ -1280,7 +1272,7 @@ void PlayState::update_score()
   }
 }
 
-void PlayState::on_update(nom::real32 delta_time)
+bool PlayState::on_update(nom::real32 delta_time)
 {
   uint32 player_turn = this->player_turn();
 
@@ -1331,6 +1323,8 @@ void PlayState::on_update(nom::real32 delta_time)
   this->game->window.update();
 
   this->check_gameover_conditions();
+
+  return false;
 }
 
 void PlayState::on_draw(nom::RenderWindow& target)
@@ -1372,12 +1366,16 @@ bool PlayState::save_game(const std::string& filename)
   auto board = this->game->board_.get();
 
   if( this->game->save_deck(p1_db, paths["PLAYER_DECK_PATH"]) == false ) {
-    this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+    this->game->play_sound(this->game->cursor_wrong);
+#endif
     return false;
   }
 
   if( this->game->save_deck(p2_db, paths["OPPONENT_DECK_PATH"]) == false ) {
-    this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+    this->game->play_sound(this->game->cursor_wrong);
+#endif
     return false;
   }
 
@@ -1386,12 +1384,16 @@ bool PlayState::save_game(const std::string& filename)
   if( this->game->save_player_hand( board, &p1_hand, &p2_hand,
                                     true, filename ) == false )
   {
-    this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+    this->game->play_sound(this->game->cursor_wrong);
+#endif
     return false;
   }
 
   // Success!
-  this->game->save_game_sfx->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+  this->game->play_sound(this->game->save_game_sfx);
+#endif
   return true;
 }
 
@@ -1406,19 +1408,25 @@ bool PlayState::load_game(const std::string& filename)
   auto board = this->game->board_.get();
 
   if( this->game->load_deck(p1_db, paths["PLAYER_DECK_PATH"]) == false ) {
-    this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+    this->game->play_sound(this->game->cursor_wrong);
+#endif
     return false;
   }
 
   if( this->game->load_deck(p2_db, paths["OPPONENT_DECK_PATH"]) == false ) {
-    this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+    this->game->play_sound(this->game->cursor_wrong);
+#endif
     return false;
   }
 
   if( this->game->load_player_hand( board, &p1_hand, &p2_hand,
                                     true, filename ) == false )
   {
-    this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+    this->game->play_sound(this->game->cursor_wrong);
+#endif
     return false;
   }
 
@@ -1432,8 +1440,9 @@ bool PlayState::load_game(const std::string& filename)
 
   // Success!
   this->update_score();
-
-  this->game->load_game_sfx->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+  this->game->play_sound(this->game->load_game_sfx);
+#endif
   return true;
 }
 
@@ -1504,10 +1513,10 @@ void PlayState::check_gameover_conditions()
       auto gameover_text_action =
         this->create_gameover_text_action(GameOverType::Won, "gameover_action");
 
-      if( this->game->winning_track->getStatus() != Playing ) {
-        this->game->theme_track_->Stop();
-        this->game->winning_track->Play();
-      }
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->stop_music(this->game->theme_track_);
+      this->game->play_music(this->game->winning_track);
+#endif
 
       this->game->actions_.run_action(gameover_text_action, [=]() {
         this->gameover_state_ = GameOverType::Won;

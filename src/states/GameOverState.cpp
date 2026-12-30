@@ -42,16 +42,15 @@ using namespace nom;
 namespace tt {
 
 GameOverState::GameOverState(nom::SDLApp* object, nom::void_ptr state) :
-  nom::IState(Game::State::GameOver),
-  game( NOM_SCAST(Game*, object) ),
+  tt::GameState( object, Game::State::GameOver, "GameOverState" ),
   gameover_state_( *static_cast<nom::uint32_ptr>(state) )
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 GameOverState::~GameOverState()
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   NOM_LOG_DEBUG(  TTCARDS_LOG_CATEGORY_TRACE_STATES, "num_actions:",
                   this->game->actions_.num_actions() );
@@ -130,6 +129,7 @@ void GameOverState::on_init(nom::void_ptr data)
     exit(NOM_EXIT_FAILURE);
   }
 
+
   auto& p1_hand = this->game->hand[PlayerIndex::PLAYER_1];
   auto& p2_hand = this->game->hand[PlayerIndex::PLAYER_2];
 
@@ -200,99 +200,7 @@ void GameOverState::on_init(nom::void_ptr data)
     this->game->card_info_box_.hide();
   }
 
-  nom::InputActionMapper state;
-
-  auto pause_game( [=](const nom::Event& evt) {
-    this->game->set_state(Game::State::Pause);
-  });
-
-  auto move_cursor_left( [=](const nom::Event& evt) {
-    this->cursor_.move_left();
-  });
-
-  auto move_cursor_right( [=](const nom::Event& evt) {
-    this->cursor_.move_right();
-  });
-
-  auto select_card( [=](const nom::Event& evt) {
-    this->on_mouse_button_down(evt);
-  });
-
-  auto select_cards( [=](const nom::Event& evt) {
-    // NOTE: Data validation (crash prevention)
-    if( this->selected_card_ != Card::null ) {
-      this->game->set_state(Game::State::ConfirmationDialog);
-    } else {
-      this->game->cursor_wrong->Play();
-      this->game->set_state(Game::State::MainMenu);
-    }
-  });
-
-  // ...Keyboard mappings...
-  state.insert("pause_game", nom::KeyboardAction(SDLK_p), pause_game);
-
-  // Allow game cursor input only when the player has won the current game
-  if( this->gameover_state_ == GameOverType::Won ) {
-    state.insert( "move_cursor_left", nom::KeyboardAction(SDLK_LEFT),
-                  move_cursor_left );
-    state.insert( "move_cursor_right", nom::KeyboardAction(SDLK_RIGHT),
-                  move_cursor_right );
-    state.insert( "select_cards", nom::KeyboardAction(SDLK_SPACE), select_cards );
-  }
-
-  // ...Mouse button & wheel mappings...
-
-  // Allow game cursor input only when the player has won the current game
-  if( this->gameover_state_ == GameOverType::Won ) {
-    state.insert( "select_card", nom::MouseButtonAction(nom::LEFT_MOUSE_BUTTON,
-                  InputState::RELEASED), select_card );
-    state.insert( "select_cards",
-                  nom::MouseButtonAction(nom::LEFT_MOUSE_BUTTON, 2,
-                  InputState::RELEASED), select_cards );
-
-    state.insert( "move_cursor_left",
-                  nom::MouseWheelAction(nom::MOUSE_WHEEL_UP),
-                  move_cursor_left );
-    state.insert( "move_cursor_right",
-                  nom::MouseWheelAction(nom::MOUSE_WHEEL_DOWN),
-                  move_cursor_right );
-  }
-
-  // ...Joystick mappings...
-  auto& joystick_id = this->game->joystick_id_;
-
-  state.insert( "pause_game",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_START), pause_game );
-
-  // Allow game cursor input only when the player has won the current game
-  if( this->gameover_state_ == GameOverType::Won ) {
-    state.insert( "move_cursor_left",
-                  nom::GameControllerButtonAction(joystick_id,
-                  nom::GameController::BUTTON_DPAD_LEFT), move_cursor_left );
-    state.insert( "move_cursor_right",
-                  nom::GameControllerButtonAction(joystick_id,
-                  nom::GameController::BUTTON_DPAD_RIGHT), move_cursor_right );
-    state.insert( "select_cards",
-                  nom::GameControllerButtonAction(joystick_id,
-                  nom::GameController::BUTTON_A), select_cards );
-  }
-
-  if( this->game->debug_game_ == true ) {
-    auto restart_game( [=](const nom::Event& evt) {
-      this->game->set_state(Game::State::CardsMenu);
-    });
-
-    state.insert("restart_game", nom::KeyboardAction(SDLK_RETURN), restart_game);
-
-    state.insert( "restart_game", nom::GameControllerButtonAction(joystick_id,
-                  nom::GameController::BUTTON_BACK), restart_game );
-  } // end if DEBUG_GAME
-
-  this->game->input_mapper.erase( "GameOverState" );
-  this->game->input_mapper.insert( "GameOverState", state, true );
-  this->game->input_mapper.activate_only( "GameOverState" );
-  this->game->input_mapper.activate( "Game" );
+  this->install_input_bindings();
 
     // ...Initialization of animation sprites...
 
@@ -369,12 +277,106 @@ void GameOverState::on_init(nom::void_ptr data)
   }
 }
 
+void GameOverState::init_input_bindings(nom::InputActionMapper& state)
+{
+  auto pause_game( [=](const nom::Event& evt) {
+    this->game->set_state(Game::State::Pause);
+  });
+
+  auto move_cursor_left( [=](const nom::Event& evt) {
+    this->cursor_.move_left();
+  });
+
+  auto move_cursor_right( [=](const nom::Event& evt) {
+    this->cursor_.move_right();
+  });
+
+  auto select_card( [=](const nom::Event& evt) {
+    this->on_mouse_button_down(evt);
+  });
+
+  auto select_cards( [=](const nom::Event& evt) {
+    // NOTE: Data validation (crash prevention)
+    if( this->selected_card_ != Card::null ) {
+      this->game->set_state(Game::State::ConfirmationDialog);
+    } else {
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_wrong);
+#endif
+    }
+  });
+
+  // ...Keyboard mappings...
+  state.insert("pause_game", nom::KeyboardAction(nom::Key::P), pause_game);
+
+  // Allow game cursor input only when the player has won the current game
+  if( this->gameover_state_ == GameOverType::Won ) {
+    state.insert( "move_cursor_left", nom::KeyboardAction(nom::Key::LEFT),
+                  move_cursor_left );
+    state.insert( "move_cursor_right", nom::KeyboardAction(nom::Key::RIGHT),
+                  move_cursor_right );
+    state.insert( "select_cards", nom::KeyboardAction(nom::Key::SPACE), select_cards );
+  }
+
+  // ...Mouse button & wheel mappings...
+
+  // Allow game cursor input only when the player has won the current game
+  if( this->gameover_state_ == GameOverType::Won ) {
+    state.insert( "select_card", nom::MouseButtonAction(nom::LEFT_MOUSE_BUTTON,
+                  InputState::RELEASED), select_card );
+    state.insert( "select_cards",
+                  nom::MouseButtonAction(nom::LEFT_MOUSE_BUTTON, 2,
+                  InputState::RELEASED), select_cards );
+
+    state.insert( "move_cursor_left",
+                  nom::MouseWheelAction(nom::MOUSE_WHEEL_UP),
+                  move_cursor_left );
+    state.insert( "move_cursor_right",
+                  nom::MouseWheelAction(nom::MOUSE_WHEEL_DOWN),
+                  move_cursor_right );
+  }
+
+  // ...Joystick mappings...
+  const auto controller_ids = this->game->connected_controller_ids();
+  for( const auto joystick_id : controller_ids ) {
+    state.insert( "pause_game",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_START), pause_game );
+
+    // Allow game cursor input only when the player has won the current game
+    if( this->gameover_state_ == GameOverType::Won ) {
+      state.insert( "move_cursor_left",
+                    nom::GameControllerButtonAction(joystick_id,
+                    nom::GameController::BUTTON_DPAD_LEFT), move_cursor_left );
+      state.insert( "move_cursor_right",
+                    nom::GameControllerButtonAction(joystick_id,
+                    nom::GameController::BUTTON_DPAD_RIGHT), move_cursor_right );
+      state.insert( "select_cards",
+                    nom::GameControllerButtonAction(joystick_id,
+                    nom::GameController::BUTTON_A), select_cards );
+    }
+  }
+
+  if( this->game->debug_game_ == true ) {
+    auto restart_game( [=](const nom::Event& evt) {
+      this->game->set_state(Game::State::CardsMenu);
+    });
+
+    state.insert("restart_game", nom::KeyboardAction(nom::Key::RETURN), restart_game);
+
+    for( const auto joystick_id : controller_ids ) {
+      state.insert( "restart_game", nom::GameControllerButtonAction(joystick_id,
+                    nom::GameController::BUTTON_BACK), restart_game );
+    }
+  } // end if DEBUG_GAME
+}
+
 void GameOverState::on_exit(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
-
-  this->game->winning_track->Stop();
-
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
+#if defined(TTCARDS_ENABLE_AUDIO)
+  this->game->stop_music(this->game->winning_track);
+#endif
   this->game->info_box_.close();
   this->game->card_info_box_.close();
   Rocket::Core::Factory::ClearStyleSheetCache();
@@ -396,10 +398,12 @@ void GameOverState::on_resume(nom::void_ptr data)
   this->cursor_.set_frame(INTERFACE_CURSOR_SHOWN);
 
   nom::int32_ptr response = static_cast<nom::int32_ptr> (data);
+  const bool confirmed = (response != nullptr && *response == 1);
+  NOM_DELETE_PTR(response);
 
   // "Yes" to verification of choice; we expect this response to be coming from
   // ConfirmationDialogState.
-  if( response != nullptr && *response == 1 && this->game->state()->current_state_id() == Game::State::GameOver )
+  if( confirmed && this->game->state()->current_state_id() == Game::State::GameOver )
   {
     nom::Event ev;
     ev.type = nom::Event::USER_EVENT;
@@ -411,12 +415,16 @@ void GameOverState::on_resume(nom::void_ptr data)
     this->game->evt_handler_.push_event(ev);
   }
 
-  this->game->input_mapper.activate_only( "GameOverState" );
-  this->game->input_mapper.activate( "Game" );
 }
 
 bool GameOverState::on_event(const nom::Event& ev)
 {
+  if( ev.type == nom::Event::GAME_CONTROLLER_ADDED ||
+      ev.type == nom::Event::GAME_CONTROLLER_REMOVED )
+  {
+    return GameState::on_event(ev);
+  }
+
   if( ev.type == nom::Event::USER_EVENT ) {
     this->on_user_event(ev);
     return true;
@@ -449,8 +457,9 @@ void GameOverState::on_mouse_button_down(const nom::Event& ev)
       this->selected_card_ =
         this->game->hand[PlayerIndex::PLAYER_2].cards[idx];
       this->game->card_info_box_.set_message_text(this->selected_card_.name);
-
-      this->game->cursor_move->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_move);
+#endif
       // We must break the loop here upon the end of a matching coords check
       // in order to prevent a nasty "last card stays permanently selected"
       // bug from cropping back up!
@@ -472,8 +481,9 @@ void GameOverState::on_user_event(const nom::Event& ev)
     this->selected_card_ = player_hand.cards[card_pos];
 
     this->game->card_info_box_.set_message_text(this->selected_card_.name);
-
-    this->game->cursor_move->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+    this->game->play_sound(this->game->cursor_move);
+#endif
   } else if( ev.user.code == GameEvent::AnimationEvent ) {
     NOM_LOG_DEBUG( TTCARDS_LOG_CATEGORY_EVENTS, "GameEvent::AnimationEvent" );
 
@@ -485,12 +495,12 @@ void GameOverState::on_user_event(const nom::Event& ev)
     int card_pos = player_hand.position();
     Card& pcard = player_hand.cards[card_pos];
     this->selected_card_ = player_hand.cards[card_pos];
-#if 0
     if( this->num_trade_cards_ > 1 ) {
-      this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_wrong);
+#endif
       return;
     }
-#endif
     const std::string INFO_STR =
       this->selected_card_.name + " card acquired";
     this->game->info_box_.set_message_text(INFO_STR);
@@ -515,11 +525,13 @@ void GameOverState::on_user_event(const nom::Event& ev)
   }
 }
 
-void GameOverState::on_update(nom::real32 delta_time)
+bool GameOverState::on_update(nom::real32 delta_time)
 {
   this->game->gui_window_.update();
 
   this->game->window.update();
+
+  return false;
 }
 
 void GameOverState::on_draw(nom::RenderWindow& target)
@@ -722,8 +734,9 @@ play_gameover_animation(CardCollection* db, CardHand* phand, int card_pos)
       this->game->actions_.run_action(move_card_action);
     });
   });
-
-  this->game->card_flip->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+  this->game->play_sound(this->game->card_flip);
+#endif
 }
 
 } // namespace tt

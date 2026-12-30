@@ -36,7 +36,7 @@ CardsPageDataSource::CardsPageDataSource( const std::string& source,
                                           const std::string& table_name ) :
   Rocket::Controls::DataSource( source.c_str() )
 {
-  NOM_LOG_TRACE_PRIO( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
+  NOM_LOG_TRACE( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
 
   // Defaults
   this->set_cards_per_page(11);
@@ -47,7 +47,7 @@ CardsPageDataSource::CardsPageDataSource( const std::string& source,
 
 CardsPageDataSource::~CardsPageDataSource()
 {
-  NOM_LOG_TRACE_PRIO( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
+  NOM_LOG_TRACE( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
 }
 
 void
@@ -510,18 +510,18 @@ void CardsPageDataSource::update()
 CardStatusFormatter::CardStatusFormatter() :
   Rocket::Controls::DataFormatter("card_status")
 {
-  NOM_LOG_TRACE_PRIO( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
+  NOM_LOG_TRACE( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
 }
 
 CardStatusFormatter::~CardStatusFormatter()
 {
-  NOM_LOG_TRACE_PRIO( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
+  NOM_LOG_TRACE( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
 }
 
 CardStatusFormatter::CardStatusFormatter(const std::string& formatter) :
   Rocket::Controls::DataFormatter( formatter.c_str() )
 {
-  NOM_LOG_TRACE_PRIO( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
+  NOM_LOG_TRACE( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
 }
 
 void CardStatusFormatter::FormatData( Rocket::Core::String& formatted_data,
@@ -542,18 +542,18 @@ void CardStatusFormatter::FormatData( Rocket::Core::String& formatted_data,
 CardNameFormatter::CardNameFormatter() :
   Rocket::Controls::DataFormatter("card_name")
 {
-  NOM_LOG_TRACE_PRIO( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
+  NOM_LOG_TRACE( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
 }
 
 CardNameFormatter::~CardNameFormatter()
 {
-  NOM_LOG_TRACE_PRIO( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
+  NOM_LOG_TRACE( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
 }
 
 CardNameFormatter::CardNameFormatter(const std::string& formatter) :
   Rocket::Controls::DataFormatter( formatter.c_str() )
 {
-  NOM_LOG_TRACE_PRIO( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
+  NOM_LOG_TRACE( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
 }
 
 void CardNameFormatter::FormatData( Rocket::Core::String& formatted_data,
@@ -570,18 +570,18 @@ void CardNameFormatter::FormatData( Rocket::Core::String& formatted_data,
 CardsAvailableFormatter::CardsAvailableFormatter() :
   Rocket::Controls::DataFormatter("card_num")
 {
-  NOM_LOG_TRACE_PRIO( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
+  NOM_LOG_TRACE( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
 }
 
 CardsAvailableFormatter::~CardsAvailableFormatter()
 {
-  NOM_LOG_TRACE_PRIO( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
+  NOM_LOG_TRACE( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
 }
 
 CardsAvailableFormatter::CardsAvailableFormatter(const std::string& formatter) :
   Rocket::Controls::DataFormatter( formatter.c_str() )
 {
-  NOM_LOG_TRACE_PRIO( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
+  NOM_LOG_TRACE( NOM_LOG_CATEGORY_TRACE, nom::NOM_LOG_PRIORITY_VERBOSE );
 }
 
 void

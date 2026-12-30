@@ -37,6 +37,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <nomlib/gui.hpp>
 
 #include "config.hpp"
+#include "GameState.hpp"
 #include "DialogCursor.hpp"
 
 namespace tt {
@@ -44,7 +45,7 @@ namespace tt {
 // Forward declarations
 class Game;
 
-class ConfirmationDialogState: public nom::IState
+class ConfirmationDialogState: public tt::GameState
 {
   public:
     ConfirmationDialogState(nom::SDLApp* object);
@@ -52,22 +53,24 @@ class ConfirmationDialogState: public nom::IState
 
   private:
     /// \todo Change return type to bool
-    void on_init( nom::void_ptr data );
-    void on_exit( nom::void_ptr data );
-    void on_resume( nom::void_ptr data );
+    void on_init( nom::void_ptr data ) override;
+    void on_exit( nom::void_ptr data ) override;
+    void on_resume( nom::void_ptr data ) override;
+
+    bool on_event( const nom::Event& ev ) override;
+
+    void init_input_bindings(nom::InputActionMapper& state) override;
 
     // void on_user_event(const nom::Event& ev);
 
     void on_mouse_button_up(const nom::Event& ev);
     void on_mouse_button_dblclick(const nom::Event& ev);
 
-    void on_update( float delta_time );
-    void on_draw( nom::RenderWindow& target );
+    bool on_update( float delta_time ) override;
+    void on_draw( nom::RenderWindow& target ) override;
 
     /// \brief Event handler for player's choice selection.
     void send_response();
-
-    Game* game;
 
     DialogCursor cursor_;
 };

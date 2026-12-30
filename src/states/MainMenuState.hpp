@@ -38,6 +38,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <nomlib/system.hpp>
 
 #include "config.hpp"
+#include "GameState.hpp"
 #include "Card.hpp"
 
 namespace tt {
@@ -45,7 +46,7 @@ namespace tt {
 // Forward declarations
 class Game;
 
-class MainMenuState: public nom::IState
+class MainMenuState: public tt::GameState
 {
   public:
     MainMenuState(nom::SDLApp* object);
@@ -53,18 +54,20 @@ class MainMenuState: public nom::IState
     virtual ~MainMenuState();
 
     /// \todo Change return type to bool
-    void on_init(nom::void_ptr data);
-    void on_exit(nom::void_ptr data);
+    void on_init(nom::void_ptr data) override;
+    void on_exit(nom::void_ptr data) override;
 
-    void on_pause(nom::void_ptr data);
-    void on_resume(nom::void_ptr data);
+    void on_pause(nom::void_ptr data) override;
+    void on_resume(nom::void_ptr data) override;
 
-    void on_update(nom::real32 delta_time);
-    void on_draw(nom::RenderWindow& target);
+    bool on_update(nom::real32 delta_time) override;
+    void on_draw(nom::RenderWindow& target) override;
 
   private:
     /// \brief The default event handler for this state.
     bool on_event(const nom::Event& evt) override;
+
+    void init_input_bindings(nom::InputActionMapper& state) override;
 
     void on_mouse_button_up(const nom::Event& evt);
 
@@ -97,8 +100,6 @@ class MainMenuState: public nom::IState
 
     /// \brief Move the game cursor to the next menu text entry.
     void cursor_next();
-
-    Game* game = nullptr;
 
     /// \brief The renderable menu entries.
     std::map<nom::size_type, nom::Text> menu_entries_;

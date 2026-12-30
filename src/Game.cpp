@@ -28,6 +28,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ******************************************************************************/
 #include "Game.hpp"
 
+#include <chrono>
+#include <nomlib/system/filesystem.hpp>
+
 // Private headers
 #include "types.hpp"
 #include "version.hpp"
@@ -50,14 +53,25 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //#include "states/States.hpp" // StateFactory
 
 using namespace nom;
+using namespace std;
+
+namespace {
+
+/// Returns the native path separator as a string.
+inline std::string native_sep()
+{
+  return std::string(1, filesystem::path::preferred_separator);
+}
+
+} // namespace
 
 namespace tt {
 
 Game::Game(nom::int32 argc, char* argv[]) :
   // SDLApp( OSX_DISABLE_MINIMIZE_ON_LOSS_FOCUS | OSX_DISABLE_FULLSCREEN_SPACES | INIT_ENGINE_FONTS ),
   SDLApp( OSX_DISABLE_MINIMIZE_ON_LOSS_FOCUS | OSX_DISABLE_FULLSCREEN_SPACES ),
+#if defined(TTCARDS_ENABLE_AUDIO)
   audio_dev_(nullptr),
-  listener_(nullptr),
   cursor_move(nullptr),
   cursor_cancel(nullptr),
   cursor_wrong(nullptr),
@@ -67,52 +81,70 @@ Game::Game(nom::int32 argc, char* argv[]) :
   save_game_sfx(nullptr),
   theme_track_(nullptr),
   winning_track(nullptr),
+#endif
   config_(nullptr),
   res_cfg_(nullptr),
   debug_game_(false),
   game(this)
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE);
-
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_DEBUG);
+  string git_rev = TTCARDS_VERSION_GIT_REV;
+  string debug_postfix = "";
+#if !defined(NDEBUG)
+  debug_postfix = "-d";
+#endif
   std::ostringstream ttcards_version;
-
   ttcards_version << APP_NAME << " " << "v" << TTCARDS_VERSION_MAJOR << "."
-      << TTCARDS_VERSION_MINOR << "." << TTCARDS_VERSION_PATCH << "-d"
+      << TTCARDS_VERSION_MINOR << "." << TTCARDS_VERSION_PATCH <<
+      debug_postfix << "_" << git_rev
       << std::endl;
 
-  //this->state_factory = new States();
-
-  nom::File dir;
-
-  if( nom::init_third_party(0) == false )
+  // Handle application-level help and version before nom::init() so TTcards
+  // presents its own usage and version banner.
+  for( nom::int32 opt = 1; opt < argc; ++opt )
   {
-    nom::DialogMessageBox(  "Critical Error",
-                            "Could not load third party libraries" );
-    exit(NOM_EXIT_FAILURE);
+    if( argv[opt] == nullptr ) {
+      continue;
+    }
+    const std::string arg(argv[opt]);
+    if( arg == "--" ) {
+      break;
+    }
+    if( arg == "-v" || arg == "--version" ) {
+      std::cout << ttcards_version.str() << std::endl;
+      std::exit(NOM_EXIT_SUCCESS);
+    } else if( arg == "-h" || arg == "--help" ) {
+      std::cout << APP_NAME << " usage options:" << std::endl;
+      std::cout << "[ --export <input_filename> <output_filename> ]" << std::endl;
+      std::cout << "[ --config <output_filename> ]" << std::endl;
+      std::cout << "[ --priority LEVEL ] (VERBOSE|DEBUG|INFO|WARN|ERROR|CRITICAL)" << std::endl;
+      std::cout << "[ --ratelimit SECONDS ] (1-999)" << std::endl;
+      std::cout << "[ --no-ratelimit ]" << std::endl;
+      std::cout << "[ -h, --help ]" << std::endl;
+      std::cout << "[ -v, --version ]" << std::endl;
+      std::exit(NOM_EXIT_SUCCESS);
+    }
   }
-  atexit(nom::quit); // Clean up memory associated with nomlib
-
-  nom::init_rand( time(0) );
 
   #if ! defined( NDEBUG )  // Debug target build
     NOM_LOG_INFO( TTCARDS, "DEBUG build" );
 
     // Enable info log level and greater for our engine (deprecated)
-    nom::SDL2Logger::set_logging_priority( NOM, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( NOM, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
 
-    nom::SDL2Logger::set_logging_priority( NOM_LOG_CATEGORY_APPLICATION, nom::LogPriority::NOM_LOG_PRIORITY_INFO );
+    nom::ConsoleLogger::set_priority( NOM_LOG_CATEGORY_APPLICATION, nom::LogPriority::NOM_LOG_PRIORITY_INFO );
 
     // Enable logging of all messages in the game
-    nom::SDL2Logger::set_logging_priority( TTCARDS, nom::LogPriority::NOM_LOG_PRIORITY_VERBOSE );
+    nom::ConsoleLogger::set_priority( TTCARDS, nom::LogPriority::NOM_LOG_PRIORITY_VERBOSE );
 
-    nom::SDL2Logger::set_logging_priority(  TTCARDS_LOG_CATEGORY_APPLICATION,
-                                            LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_APPLICATION,
+                                      LogPriority::NOM_LOG_PRIORITY_DEBUG );
 
-    nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_INPUT, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
-    nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_TEST, nom::LogPriority::NOM_LOG_PRIORITY_INFO );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_INPUT, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_TEST, nom::LogPriority::NOM_LOG_PRIORITY_INFO );
 
-    // nom::SDL2Logger::set_logging_priority(  TTCARDS_LOG_CATEGORY_EVENTS,
-                                            // nom::NOM_LOG_PRIORITY_DEBUG );
+    // nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_EVENTS,
+                                      // nom::NOM_LOG_PRIORITY_DEBUG );
 
     // GameConfig debugging log levels;
     // NOM_LOG_PRIORITY_INFO will log only the file path of the configuration
@@ -120,37 +152,37 @@ Game::Game(nom::int32 argc, char* argv[]) :
     // NOM_LOG_PRIORITY_DEBUG will log just the output data stream
     // NOM_LOG_PRIORITY_VERBOSE will log both the input and output data streams
 
-    nom::SDL2Logger::set_logging_priority(  TTCARDS_LOG_CATEGORY_CFG,
-                                            NOM_LOG_PRIORITY_INFO );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_CFG,
+                                      NOM_LOG_PRIORITY_INFO );
 
     // Enable logging of game state function traces
-    nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_TRACE_STATES, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_TRACE_STATES, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
 
-    nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_GUI, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_GUI, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
 
     // Game states debugging (engine scope)
-    nom::SDL2Logger::set_logging_priority( NOM_LOG_CATEGORY_SYSTEM, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( NOM_LOG_CATEGORY_SYSTEM, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
 
     // Game states debugging (game scope)
-    // nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_CARDS_MENU_STATE, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
-    nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_GAME_OVER_STATE, nom::LogPriority::NOM_LOG_PRIORITY_VERBOSE );
+    // nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_CARDS_MENU_STATE, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_GAME_OVER_STATE, nom::LogPriority::NOM_LOG_PRIORITY_VERBOSE );
 
-    nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_CPU_PLAYER, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_CPU_PLAYER, nom::LogPriority::NOM_LOG_PRIORITY_DEBUG );
 
-    nom::SDL2Logger::set_logging_priority(  TTCARDS_LOG_CATEGORY_INIT_GAME_STATE,
-                                            NOM_LOG_PRIORITY_DEBUG );
+    nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_INIT_GAME_STATE,
+                                      NOM_LOG_PRIORITY_DEBUG );
 
     // Extended diagnostics of the rendering subsystem; i.e.: allocation
     // counters, etc.
-    // nom::SDL2Logger::set_logging_priority(NOM_LOG_CATEGORY_RENDER, nom::NOM_LOG_PRIORITY_DEBUG);
+    // nom::ConsoleLogger::set_priority(NOM_LOG_CATEGORY_RENDER, nom::NOM_LOG_PRIORITY_DEBUG);
 
     // Animation subsystem
-    // nom::SDL2Logger::set_logging_priority(NOM_LOG_CATEGORY_ACTION, nom::NOM_LOG_PRIORITY_DEBUG);
-    // nom::SDL2Logger::set_logging_priority(NOM_LOG_CATEGORY_ACTION_QUEUE, nom::NOM_LOG_PRIORITY_DEBUG);
-    // nom::SDL2Logger::set_logging_priority(NOM_LOG_CATEGORY_ACTION_PLAYER, nom::NOM_LOG_PRIORITY_DEBUG);
+    // nom::ConsoleLogger::set_priority(NOM_LOG_CATEGORY_ACTION, nom::NOM_LOG_PRIORITY_DEBUG);
+    // nom::ConsoleLogger::set_priority(NOM_LOG_CATEGORY_ACTION_QUEUE, nom::NOM_LOG_PRIORITY_DEBUG);
+    // nom::ConsoleLogger::set_priority(NOM_LOG_CATEGORY_ACTION_PLAYER, nom::NOM_LOG_PRIORITY_DEBUG);
 
     // Extended call stack diagnostics (i.e.: number of initialized Card objects)
-    // nom::SDL2Logger::set_logging_priority( TTCARDS_LOG_CATEGORY_TRACE, nom::LogPriority::NOM_LOG_PRIORITY_VERBOSE );
+    // nom::ConsoleLogger::set_priority( TTCARDS_LOG_CATEGORY_TRACE, nom::LogPriority::NOM_LOG_PRIORITY_VERBOSE );
 
     // Enable event handler queue debugging statistics
     nom::set_hint(NOM_EVENT_QUEUE_STATISTICS, "1");
@@ -160,16 +192,27 @@ Game::Game(nom::int32 argc, char* argv[]) :
     NOM_LOG_INFO( TTCARDS, "RELEASE build" );
 
     // Disable logging of all messages but critical log level (these are fatal)
-    // under the scope of our engine, nomlib.
-    nom::SDL2Logger::set_logging_priority( NOM, nom::LogPriority::NOM_LOG_PRIORITY_CRITICAL );
-
-    // Disable logging of all messages but critical log level (these are fatal)
-    // under the scope of the game.
-    nom::SDL2Logger::set_logging_priority( TTCARDS, nom::LogPriority::NOM_LOG_PRIORITY_CRITICAL );
+    // across engine and game categories.
+    nom::ConsoleLogger::set_all_priorities( nom::LogPriority::NOM_LOG_PRIORITY_CRITICAL );
 
   #endif
 
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE );
+  // Initialize nomlib subsystems and apply engine CLI flags (--priority,
+  // --ratelimit, --no-ratelimit) without changing the working directory.
+  const auto init_result = nom::init( argc, argv, std::cout, std::cerr,
+                                      nom::InitHints::DefaultInit |
+                                      nom::InitHints::NO_CHDIR );
+  if( init_result != nom::InitResult::Ready )
+  {
+    std::exit( init_result == nom::InitResult::Error
+                 ? NOM_EXIT_FAILURE
+                 : NOM_EXIT_SUCCESS );
+  }
+  atexit(nom::quit); // Clean up memory associated with nomlib
+
+  nom::init_rand( time(0) );
+
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_DEBUG );
 
   // Command line arguments
   if ( argc > 1 )
@@ -186,7 +229,7 @@ Game::Game(nom::int32 argc, char* argv[]) :
           NOM_LOG_ERR ( TTCARDS, "Missing parameter <input_filename> for export argument." );
           exit ( NOM_EXIT_FAILURE );
         }
-        else if ( dir.exists ( argv[opt + 1] ) == false )
+        else if ( filesystem::exists ( argv[opt + 1] ) == false )
         {
           NOM_LOG_ERR ( TTCARDS, "File path for <input_filename> does not exist at: " + std::string(argv[opt + 1]) );
           exit ( NOM_EXIT_FAILURE );
@@ -203,7 +246,7 @@ Game::Game(nom::int32 argc, char* argv[]) :
           exit ( NOM_EXIT_FAILURE );
         }
       #if ! defined( NOM_DEBUG ) // Allow overwriting of file I/O if in dev mode
-        else if ( dir.exists ( argv[opt + 2] ) == true )
+        else if ( filesystem::exists ( argv[opt + 2] ) == true )
         {
           NOM_LOG_ERR ( TTCARDS, "File path for <output_filename> already exists at: " + std::string(argv[opt + 2]) );
           exit ( NOM_EXIT_FAILURE );
@@ -219,62 +262,106 @@ Game::Game(nom::int32 argc, char* argv[]) :
           NOM_LOG_INFO ( TTCARDS, "Game cards successfully saved at: " + std::string(argv[opt + 2]) );
           exit ( NOM_EXIT_SUCCESS );
         }
-      } else if( std::string(argv[opt]) == "-v" || std::string(argv[opt]) == "--version" ) {
-        std::cout << ttcards_version.str() << std::endl;
-        // TODO: Copyright info
-        std::exit(NOM_EXIT_SUCCESS);
-      } else if( std::string(argv[opt]) == "-h" || std::string(argv[opt]) == "--help" ) {
-
-        std::cout << APP_NAME << " usage options:" << std::endl;
-        std::cout << "[ --export <input_filename> <output_filename> ]" << std::endl;
-        std::cout << "[ --config <output_filename> ]" << std::endl;
-        std::cout << "[ -h, --help ]" << std::endl;
-        std::cout << "[ -v, --version ]" << std::endl;
-        std::exit(NOM_EXIT_SUCCESS);
-      } // end help option
+      }
     } // end for argv[opt] loop
   } // end argc > 1
 
-  working_directory = dir.resource_path();
+  // Resolve the Resources directory relative to the executable, mirroring the
+  // layout used by the nomlib game controller example.
+  filesystem::path exe_dir;
+  if( argc > 0 && argv != nullptr && argv[0] != nullptr ) {
+    exe_dir = filesystem::weakly_canonical( filesystem::path(argv[0]) ).parent_path();
+  } else {
+    exe_dir = filesystem::current_path();
+  }
 
-  // Change the working directory to whatever working_directory has been set to
-  //
+  const vector<filesystem::path> candidates {
+    exe_dir / "Resources",
+    exe_dir / ".." / "Resources",
+    exe_dir / ".." / ".." / "Resources",
+    exe_dir / ".." / ".." / ".." / "Resources",
+    exe_dir / ".." / "share" / nom::to_lowercase_string(APP_NAME) / "Resources",
+    filesystem::current_path() / "Resources"
+  };
+
+  for( const auto& candidate : candidates ) {
+    if( filesystem::exists(candidate) ) {
+      working_directory = filesystem::weakly_canonical(candidate).native();
+      break;
+    }
+  }
+
+  if( working_directory.empty() ) {
+    NOM_LOG_ERR( TTCARDS,
+                 "Could not locate the Resources directory relative to: "
+                 + exe_dir.native() );
+  } else {
+    NOM_LOG_INFO( TTCARDS,
+                  "Resources directory: " + working_directory );
+  }
+
+  // Change the working directory to whatever working_directory has been set to.
   // Note that it is important that we do not mess with the working directory
   // path until after our command line arguments have been processed, so that we
   // do not unintentionally mess up relative paths!
-  dir.set_path (working_directory);
+  if( working_directory.empty() == false ) {
+    try {
+      filesystem::current_path( working_directory );
+    } catch( const std::exception& err ) {
+      NOM_LOG_ERR( TTCARDS,
+                   "Failed to set working directory to: " + working_directory );
+    }
+  }
 }
 
 Game::~Game()
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_DEBUG );
 
+  if( this->state() != nullptr ) {
+    this->state()->clear();
+    this->state()->update(0.0f);
+    this->state()->set_input_mapper(nullptr);
+  }
+
+#if defined(TTCARDS_ENABLE_AUDIO)
+  this->audio_dev_ = nullptr;
+  this->cursor_move = nullptr;
+  this->cursor_cancel = nullptr;
+  this->cursor_wrong = nullptr;
+  this->card_place = nullptr;
+  this->card_flip = nullptr;
+  this->load_game_sfx = nullptr;
+  this->save_game_sfx = nullptr;
+  this->theme_track_ = nullptr;
+  this->winning_track = nullptr;
+
+  if( nom::audio::AudioDeviceLocator::initialized() ) {
+    nom::audio::shutdown_audio();
+  }
+#endif
+
+  this->input_mapper.remove_event_handler();
+  nom::shutdown_game_controller_subsystem();
   this->gui_window_.shutdown();
   nom::shutdown_librocket();
 }
 
 bool Game::on_init()
 {
-  nom::Path p;
-  nom::File fp;
   std::string fs_root;
   auto& paths = this->game->paths_;
 
   int render_driver = -1;
-  uint32 window_flags = SDL_WINDOW_OPENGL;
+  uint32 window_flags = nom::WINDOW_OPENGL;
   uint32 render_flags = SDL_RENDERER_ACCELERATED;
   bool vsync_hint_result = false;
 
   // ...Initialize file-system paths...
 
-#if defined(NOM_PLATFORM_OSX)
-    fs_root = fp.resource_path() + "/";
-#elif defined(NOM_PLATFORM_WINDOWS)
-    fs_root = this->working_directory + "\\";
-#else
-    // Has not been tested!
-    fs_root = this->working_directory + "/Resources/";
-#endif
+  // The working directory was already resolved to the Resources folder
+  // during construction; use it as the root for all asset loads.
+  fs_root = this->working_directory + native_sep();
 
   // NOTE: This is used by nom::BMFont interface and libRocket; this sets
   // the game's root directory path by which other file system paths can use as
@@ -288,6 +375,9 @@ bool Game::on_init()
     return false;
   }
 
+  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_APPLICATION,
+                "LOADING: general config from", paths["ROOT_CONFIG_PATH"] );
+
   auto cfg_parser = nom::make_unique_json_deserializer();
   if( cfg_parser == nullptr ) {
     NOM_LOG_CRIT( TTCARDS_LOG_CATEGORY_APPLICATION,
@@ -299,6 +389,7 @@ bool Game::on_init()
 
   this->game->config_ = nom::make_unique<GameConfig>();
   NOM_ASSERT(this->game->config_ != nullptr);
+
   if( this->game->config_->load_file( paths["ROOT_CONFIG_PATH"],
       cfg_parser.get() ) == false )
   {
@@ -307,6 +398,9 @@ bool Game::on_init()
                   paths["ROOT_CONFIG_PATH"] );
     return false;
   }
+
+  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_APPLICATION,
+                "LOADING: assets config from", paths["HI_RES_CONFIG_PATH"] );
 
   // ...Game assets configuration file for locating resource paths...
 
@@ -337,13 +431,16 @@ bool Game::on_init()
   // IMPORTANT: The file-system root prefix must be set before we call the
   // following!
   if( this->init_game_paths( this->game->config_.get() ) == false ) {
-    NOM_LOG_CRIT( NOM_LOG_CATEGORY_APPLICATION,
+    NOM_LOG_CRIT(  NOM_LOG_CATEGORY_APPLICATION,
                   "Failed to initialize game paths" );
     return false;
   }
 
   this->game->debug_game_ =
     this->game->config_->get_bool("DEBUG_GAME", false);
+
+  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_APPLICATION,
+                "INIT: creating window" );
 
   const std::string RENDER_SCALE_QUALITY =
     this->config_->get_string("RENDER_SCALE_QUALITY", "nearest");
@@ -383,9 +480,12 @@ bool Game::on_init()
     this->window.create(  APP_NAME, RenderWindow::WINDOW_POS_CENTERED,
                           VIDEO_DISPLAY_INDEX, SCREEN_RESOLUTION, window_flags,
                           render_driver, render_flags );
+  // FIXME(JEFF): dialog boxes are broken for opengl context
   if( window_ret == false ) {
     nom::DialogMessageBox(  "Critical Error",
                             "Could not initialize rendering context and window." );
+    NOM_LOG_CRIT(TTCARDS_LOG_CATEGORY_APPLICATION,
+        "Could not initialize rendering context and window.");
     return false;
   }
 
@@ -540,7 +640,9 @@ bool Game::on_init()
   const auto WINDOW_FULLSCREEN =
     this->game->config_->get_bool("WINDOW_FULLSCREEN", false);
   if( WINDOW_FULLSCREEN == true ) {
-    this->window.toggle_fullscreen();
+#if ! defined(NDEBUG)
+    //this->window.toggle_fullscreen();
+#endif
   }
 
   this->set_state_machine( new nom::StateMachine() );
@@ -808,128 +910,60 @@ bool Game::on_init()
     // this->game->fade_window_sprite_->set_position(Point2i::zero);
   }
 
-  // Initialize audio subsystem...
-  if( this->game->config_->get_bool("AUDIO_SFX", true) ||
-      this->game->config_->get_bool("AUDIO_TRACKS", true) ) {
+#if defined(TTCARDS_ENABLE_AUDIO)
+  // Initialize audio subsystem (nom::audio v2)
+  const bool enable_sfx = this->game->config_->get_bool("AUDIO_SFX", true);
+  const bool enable_tracks = this->game->config_->get_bool("AUDIO_TRACKS", true);
 
-    #if defined(NOM_USE_OPENAL)
-      this->audio_dev_.reset( new nom::AudioDevice() );
-      this->listener_.reset( new nom::Listener() );
-
-      for( auto idx = 0; idx != NUM_SOUND_BUFFERS; ++idx ) {
-        this->sound_buffers[idx].reset( new nom::SoundBuffer() );
+  if( enable_sfx || enable_tracks ) {
+    if( !nom::audio::AudioDeviceLocator::initialized() ) {
+      if( nom::audio::init_audio(32) == false ) {
+        NOM_LOG_WARN( TTCARDS_LOG_CATEGORY_AUDIO,
+                      "Could not initialize audio subsystem." );
       }
-    #endif // defined NOM_USE_OPENAL
-  }
-  else {
-    this->audio_dev_.reset( new nom::NullAudioDevice() );
-    this->listener_.reset( new nom::NullListener() );
+    }
 
-    for( auto idx = 0; idx != NUM_SOUND_BUFFERS; ++idx ) {
-      this->sound_buffers[idx].reset( new nom::NullSoundBuffer() );
+    if( nom::audio::AudioDeviceLocator::initialized() ) {
+      this->audio_dev_ = nom::audio::AudioDeviceLocator::instance();
     }
   }
 
-  // Load audio resources
-  if( this->game->config_->get_bool("AUDIO_SFX", true) ) {
-
-    if ( this->sound_buffers[0]->load( this->config_->get_string("CURSOR_MOVE") ) == false )
-    {
-      NOM_LOG_INFO ( TTCARDS, "Could not load resource file: " + this->config_->get_string("CURSOR_MOVE") );
+  if( this->audio_dev_ != nullptr ) {
+    if( enable_sfx ) {
+      this->cursor_move =
+        this->load_sound(this->config_->get_string("CURSOR_MOVE"), false);
+      this->cursor_cancel =
+        this->load_sound(this->config_->get_string("CURSOR_CANCEL"), false);
+      this->cursor_wrong =
+        this->load_sound(this->config_->get_string("CURSOR_WRONG"), false);
+      this->card_place =
+        this->load_sound(this->config_->get_string("CARD_PLACE"), false);
+      this->card_flip =
+        this->load_sound(this->config_->get_string("CARD_FLIP"), false);
+      this->load_game_sfx =
+        this->load_sound(this->config_->get_string("SFX_LOAD_GAME"), false);
+      this->save_game_sfx =
+        this->load_sound(this->config_->get_string("SFX_SAVE_GAME"), false);
     }
 
-    if ( this->sound_buffers[1]->load( this->config_->get_string("CURSOR_CANCEL") ) == false )
-    {
-      NOM_LOG_INFO ( TTCARDS, "Could not load resource file: " + this->config_->get_string("CURSOR_CANCEL") );
+    if( enable_tracks ) {
+      const std::string MUSIC_THEME_TRACK =
+        this->config_->get_string("MUSIC_THEME_TRACK");
+      const std::string MUSIC_WIN_TRACK =
+        this->config_->get_string("MUSIC_WIN_TRACK");
+
+      this->theme_track_ = this->load_sound(MUSIC_THEME_TRACK, true);
+      this->winning_track = this->load_sound(MUSIC_WIN_TRACK, true);
     }
 
-    if ( this->sound_buffers[2]->load( this->config_->get_string("CURSOR_WRONG") ) == false )
-    {
-      NOM_LOG_INFO ( TTCARDS, "Could not load resource file: " + this->config_->get_string("CURSOR_WRONG") );
-    }
-
-    if ( this->sound_buffers[3]->load( this->config_->get_string("CARD_PLACE") ) == false )
-    {
-      NOM_LOG_INFO ( TTCARDS, "Could not load resource file: " + this->config_->get_string("CARD_PLACE") );
-    }
-
-    if ( this->sound_buffers[4]->load( this->config_->get_string("CARD_FLIP") ) == false )
-    {
-      NOM_LOG_INFO ( TTCARDS, "Could not load resource file: " + this->config_->get_string("CARD_FLIP") );
-    }
-
-    if ( this->sound_buffers[5]->load( this->config_->get_string("SFX_LOAD_GAME") ) == false )
-    {
-      NOM_LOG_INFO ( TTCARDS, "Could not load resource file: " + this->config_->get_string("SFX_LOAD_GAME") );
-    }
-
-    if ( this->sound_buffers[6]->load( this->config_->get_string("SFX_SAVE_GAME") ) == false )
-    {
-      NOM_LOG_INFO ( TTCARDS, "Could not load resource file: " + this->config_->get_string("SFX_SAVE_GAME") );
-    }
-
-#if defined(NOM_USE_OPENAL)
-    this->cursor_move.reset( new nom::Sound() );
-    this->cursor_cancel.reset( new nom::Sound() );
-    this->cursor_wrong.reset( new nom::Sound() );
-    this->card_place.reset( new nom::Sound() );
-    this->card_flip.reset( new nom::Sound() );
-    this->load_game_sfx.reset( new nom::Sound() );
-    this->save_game_sfx.reset( new nom::Sound() );
-#endif // defined NOM_USE_OPENAL
-
-    this->cursor_move->setBuffer( *this->sound_buffers[0] );
-    this->cursor_cancel->setBuffer( *this->sound_buffers[1] );
-    this->cursor_wrong->setBuffer( *this->sound_buffers[2] );
-    this->card_place->setBuffer( *this->sound_buffers[3] );
-    this->card_flip->setBuffer( *this->sound_buffers[4] );
-    this->load_game_sfx->setBuffer( *this->sound_buffers[5] );
-    this->save_game_sfx->setBuffer( *this->sound_buffers[6] );
-  } else {
-    this->cursor_move.reset( new nom::NullSound() );
-    this->cursor_cancel.reset( new nom::NullSound() );
-    this->cursor_wrong.reset( new nom::NullSound() );
-    this->card_place.reset( new nom::NullSound() );
-    this->card_flip.reset( new nom::NullSound() );
-    this->load_game_sfx.reset( new nom::NullSound() );
-    this->save_game_sfx.reset( new nom::NullSound() );
+    // Set default audio volume level (normalize legacy 0..100 configs to 0..1).
+    const auto raw_volume =
+      this->game->config_->get_real32("AUDIO_VOLUME", 50.0f);
+    const nom::real32 normalized_volume =
+      (raw_volume > 1.0f) ? (raw_volume / 100.0f) : raw_volume;
+    this->game->set_volume(normalized_volume);
   }
-
-  if( this->game->config_->get_bool("AUDIO_TRACKS", true) ) {
-
-    const std::string MUSIC_THEME_TRACK =
-      this->config_->get_string("MUSIC_THEME_TRACK");
-    const std::string MUSIC_WIN_TRACK =
-      this->config_->get_string("MUSIC_WIN_TRACK");
-
-    if( this->sound_buffers[7]->load(MUSIC_THEME_TRACK) == false ) {
-      NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_APPLICATION,
-                    "Could not load resource file: ", MUSIC_THEME_TRACK );
-    }
-
-    if( this->sound_buffers[8]->load(MUSIC_WIN_TRACK) == false ) {
-      NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_APPLICATION,
-                    "Could not load resource file: ", MUSIC_WIN_TRACK );
-    }
-
-    #if defined(NOM_USE_OPENAL)
-      this->theme_track_.reset( new nom::Music() );
-      this->winning_track.reset( new nom::Music() );
-    #endif // defined NOM_USE_OPENAL
-
-    this->theme_track_->setBuffer( *this->sound_buffers[7] );
-    this->winning_track->setBuffer( *this->sound_buffers[8] );
-  } // end if AUDIO_TRACKS
-  else {
-    this->theme_track_.reset( new nom::NullMusic() );
-    this->winning_track.reset( new nom::NullMusic() );
-  }
-
-  // Set default audio volume level
-  const auto AUDIO_VOLUME =
-    this->game->config_->get_real32("AUDIO_VOLUME", 50.0f);
-  this->game->set_volume(AUDIO_VOLUME);
-
+#endif
   // ...Initialize our global input action bindings...
 
   // TODO: Most all of the input action bindings here should be re-initialized
@@ -937,6 +971,11 @@ bool Game::on_init()
 
   this->game->input_mapper.clear();
   nom::InputActionMapper state;
+
+  auto state_machine_debug( [=](const nom::Event& evt) {
+    NOM_LOG_ERR(TTCARDS_LOG_CATEGORY_APPLICATION, "state_id",
+        this->state()->current_state_id());
+  });
 
   auto quit_game( [=](const nom::Event& evt) {
     this->on_game_quit(evt);
@@ -951,37 +990,35 @@ bool Game::on_init()
   });
 
   auto pause_music( [=](const nom::Event& evt) {
+#if defined(TTCARDS_ENABLE_AUDIO)
     this->game->pause_music();
+#endif
   });
 
   auto mute_volume( [=](const nom::Event& evt) {
+#if defined(TTCARDS_ENABLE_AUDIO)
     this->game->mute_volume();
+#endif
   });
 
   auto increase_volume( [=](const nom::Event& evt) {
-
-    const real32 GAIN_STEP = 5.0f;
-    const real32 MAX_VOLUME_LEVEL = nom::Listener::max_volume();
-    auto curr_volume = this->game->listener_->volume();
-
-    if( curr_volume < (MAX_VOLUME_LEVEL - 1.0f) ) {
-      auto gain =
-        nom::round_float<real32>(curr_volume + GAIN_STEP);
+#if defined(TTCARDS_ENABLE_AUDIO)
+    if( this->game->audio_dev_ != nullptr ) {
+      const real32 GAIN_STEP = 0.05f;
+      const real32 gain = this->game->audio_dev_->master_volume() + GAIN_STEP;
       this->game->set_volume(gain);
     }
+#endif
   });
 
   auto decrease_volume( [=](const nom::Event& evt) {
-
-    const real32 GAIN_STEP = 5.0f;
-    const real32 MIN_VOLUME_LEVEL = nom::Listener::min_volume();
-    auto curr_volume = this->game->listener_->volume();
-
-    if( curr_volume > MIN_VOLUME_LEVEL ) {
-      auto gain =
-        nom::round_float<real32>(curr_volume - GAIN_STEP);
+#if defined(TTCARDS_ENABLE_AUDIO)
+    if( this->game->audio_dev_ != nullptr ) {
+      const real32 GAIN_STEP = 0.05f;
+      const real32 gain = this->game->audio_dev_->master_volume() - GAIN_STEP;
       this->game->set_volume(gain);
     }
+#endif
   });
 
   auto save_screenshot( [=](const nom::Event& evt) {
@@ -992,7 +1029,11 @@ bool Game::on_init()
     this->game->reload_config();
   });
 
-  auto platform_key_mod = KMOD_LCTRL;
+  auto debugbreak( [=](const nom::Event& evt) {
+    __builtin_trap();
+  });
+
+  auto platform_key_mod = nom::KeyMod::LCTRL;
 
   if( this->game->debug_game_ == true ) {
     auto jumpto_gameover_state( [=](const nom::Event& evt) {
@@ -1021,56 +1062,100 @@ bool Game::on_init()
     });
 
     state.insert( "jumpto_gameover_state",
-                  nom::KeyboardAction(SDLK_0), jumpto_gameover_state );
+                  nom::KeyboardAction(nom::Key::NUM_0), jumpto_gameover_state );
 
     state.insert( "dump_board",
-                  nom::KeyboardAction(SDLK_BACKSPACE, platform_key_mod),
+                  nom::KeyboardAction(nom::Key::BACKSPACE, platform_key_mod),
                   dump_board );
 
     state.insert( "dump_player1_hand",
-                  nom::KeyboardAction(SDLK_LEFTBRACKET), dump_player1_hand );
+                  nom::KeyboardAction(nom::Key::LEFT_BRACKET), dump_player1_hand );
 
     state.insert( "dump_player2_hand",
-                  nom::KeyboardAction(SDLK_RIGHTBRACKET), dump_player2_hand );
+                  nom::KeyboardAction(nom::Key::RIGHT_BRACKET), dump_player2_hand );
 
     state.insert( "dump_player1_collection",
-                  nom::KeyboardAction(SDLK_LEFTBRACKET, platform_key_mod),
+                  nom::KeyboardAction(nom::Key::LEFT_BRACKET, platform_key_mod),
                   dump_player1_collection );
 
     state.insert( "dump_player2_collection",
-                  nom::KeyboardAction(SDLK_RIGHTBRACKET, platform_key_mod),
+                  nom::KeyboardAction(nom::Key::RIGHT_BRACKET, platform_key_mod),
                   dump_player2_collection );
   } // end if DEBUG_GAME
 
-  state.insert("quit_game", nom::KeyboardAction(SDLK_q), quit_game);
-  state.insert( "toggle_fullscreen", nom::KeyboardAction(SDLK_f, platform_key_mod),
+  state.insert("quit_game", nom::KeyboardAction(nom::Key::Q), quit_game);
+  state.insert( "toggle_fullscreen", nom::KeyboardAction(nom::Key::F, platform_key_mod),
                 toggle_fullscreen );
-  state.insert( "fps_counter", nom::KeyboardAction(SDLK_BACKSLASH),
+  state.insert( "fps_counter", nom::KeyboardAction(nom::Key::BACKSLASH),
                 fps_counter );
-  state.insert( "pause_music", nom::KeyboardAction(SDLK_m, KMOD_LSHIFT),
+  state.insert( "pause_music", nom::KeyboardAction(nom::Key::M, nom::KeyMod::LSHIFT),
                 pause_music );
-  state.insert("mute_volume", nom::KeyboardAction(SDLK_m), mute_volume);
-  state.insert("increase_volume", nom::KeyboardAction(SDLK_PERIOD),
+  state.insert("mute_volume", nom::KeyboardAction(nom::Key::M), mute_volume);
+  state.insert("increase_volume", nom::KeyboardAction(nom::Key::PERIOD),
                increase_volume);
-  state.insert("decrease_volume", nom::KeyboardAction(SDLK_COMMA),
+  state.insert("decrease_volume", nom::KeyboardAction(nom::Key::COMMA),
                decrease_volume);
-  state.insert( "save_screenshot", nom::KeyboardAction(SDLK_F1),
+  state.insert( "save_screenshot", nom::KeyboardAction(nom::Key::F1),
                 save_screenshot );
-  state.insert("reload_config", nom::KeyboardAction(SDLK_r), reload_config);
+  state.insert("reload_config", nom::KeyboardAction(nom::Key::R), reload_config);
+
+#if !defined(NDEBUG)
+  state.insert("debugbreak", nom::KeyboardAction(nom::Key::F12), debugbreak);
+#endif
+
+  if( this->game->debug_game_ == true ) {
+    state.insert("state_machine_debug", nom::KeyboardAction(nom::Key::S),
+      state_machine_debug);
+  }
 
   this->game->input_mapper.insert( "Game", state, true );
+  this->game->input_mapper.activate( "Game" );
 
   if( this->evt_handler_.enable_game_controller_polling() == false ) {
     NOM_LOG_ERR(  TTCARDS_LOG_CATEGORY_APPLICATION,
                   "Could not initialize joystick subsystem: ",
                   nom::error() );
+  } else {
+    std::string gcdb_path;
+    const filesystem::path local_gcdb("SharedSupport/gamecontrollerdb.txt");
+    if( filesystem::is_regular_file(local_gcdb) ) {
+      gcdb_path = local_gcdb.native();
+    } else if( !GCDB_RES_FILE.empty() &&
+               filesystem::is_regular_file(filesystem::path(GCDB_RES_FILE)) )
+    {
+      gcdb_path = GCDB_RES_FILE;
+    }
+
+    if( !gcdb_path.empty() ) {
+      const int mappings_count = nom::GameController::load_mapping_file(gcdb_path);
+      if( mappings_count < 0 ) {
+        NOM_LOG_WARN( TTCARDS_LOG_CATEGORY_INPUT,
+                      "Could not load game controller database:",
+                      gcdb_path, nom::error() );
+      } else {
+        NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_INPUT,
+                      "Loaded", mappings_count,
+                      "game controller mappings from:", gcdb_path );
+      }
+    }
+
+    const auto controller_ids = this->connected_controller_ids();
+    if( !controller_ids.empty() ) {
+      this->joystick_id_ = controller_ids.front();
+      NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_INPUT,
+                    "Active game controller ID:", this->joystick_id_ );
+    }
   }
 
   SDLApp::set_event_handler(this->evt_handler_);
   this->input_mapper.set_event_handler(this->evt_handler_);
   this->game->gui_window_.set_event_handler(this->evt_handler_);
 
+  this->game->state()->set_input_mapper(&this->game->input_mapper);
+  this->register_states();
+
   this->game->set_state(Game::State::MainMenu);
+  this->state_machine().update(0.0f);
 
   // Core game initialization is finished!
   this->window.set_window_title(APP_WINDOW_TITLE);
@@ -1090,6 +1175,11 @@ int Game::Run()
   this->fps_timer_.start();
   fps_title_prefix << APP_WINDOW_TITLE << " - ";
 
+#if defined(TTCARDS_ENABLE_AUDIO)
+  using AudioClock = std::chrono::steady_clock;
+  auto last_audio_update = AudioClock::now();
+#endif
+
   nom::Event evt;
   while( this->running() == true ) {
 
@@ -1102,6 +1192,18 @@ int Game::Run()
 
     this->on_update(delta_time);
     this->game->actions_.update(delta_time);
+
+#if defined(TTCARDS_ENABLE_AUDIO)
+    if( this->audio_dev_ != nullptr ) {
+      const auto now = AudioClock::now();
+      const auto audio_delta =
+        std::chrono::duration<nom::real32>(now - last_audio_update).count();
+      if( audio_delta > 0.0f ) {
+        last_audio_update = now;
+        this->audio_dev_->update(audio_delta);
+      }
+    }
+#endif
 
     // Fix for GitHub Issue #9
     this->window.fill(nom::Color4i::Black);
@@ -1144,6 +1246,59 @@ int Game::Run()
   return NOM_EXIT_SUCCESS;
 }
 
+nom::StateMachine& Game::state_machine()
+{
+  NOM_ASSERT( this->state() != nullptr );
+  return *this->state();
+}
+
+void Game::register_states()
+{
+  using namespace nom;
+
+  this->state_machine().register_state( StateDescriptor {
+    Game::State::MainMenu, NO_STATE,
+    [this](void_ptr) -> IState::unique_ptr {
+      return std::make_unique<MainMenuState>(this->game);
+    }
+  });
+
+  this->state_machine().register_state( StateDescriptor {
+    Game::State::CardsMenu, Game::State::MainMenu,
+    [this](void_ptr) -> IState::unique_ptr {
+      return std::make_unique<CardsMenuState>(this->game);
+    }
+  });
+
+  this->state_machine().register_state( StateDescriptor {
+    Game::State::ConfirmationDialog, Game::State::CardsMenu,
+    [this](void_ptr) -> IState::unique_ptr {
+      return std::make_unique<ConfirmationDialogState>(this->game);
+    }
+  });
+
+  this->state_machine().register_state( StateDescriptor {
+    Game::State::Play, Game::State::MainMenu,
+    [this](void_ptr) -> IState::unique_ptr {
+      return std::make_unique<PlayState>(this->game);
+    }
+  });
+
+  this->state_machine().register_state( StateDescriptor {
+    Game::State::Pause, Game::State::Play,
+    [this](void_ptr) -> IState::unique_ptr {
+      return std::make_unique<PauseState>(this->game);
+    }
+  });
+
+  this->state_machine().register_state( StateDescriptor {
+    Game::State::GameOver, Game::State::MainMenu,
+    [this](void_ptr data) -> IState::unique_ptr {
+      return std::make_unique<GameOverState>(this->game, data);
+    }
+  });
+}
+
 void Game::set_state(nom::uint32 id, nom::void_ptr data)
 {
   switch(id)
@@ -1155,36 +1310,45 @@ void Game::set_state(nom::uint32 id, nom::void_ptr data)
 
     case Game::State::CardsMenu:
     {
-      this->state()->set_state( CardsMenuStatePtr( new CardsMenuState( this->game ) ), data );
+      // Called from MainMenu (new game) and from GameOverState (debug
+      // restart); replace is valid from either and keeps the stack shallow.
+      this->state_machine().replace( Game::State::CardsMenu, data );
     } break;
 
     case Game::State::Play:
     {
-      this->state()->set_state( PlayStatePtr( new PlayState( this->game ) ), data );
+      this->state_machine().replace( Game::State::Play, data );
     } break;
 
     case Game::State::GameOver:
     {
-      this->state()->set_state( GameOverStatePtr( new GameOverState( this->game, data ) ), data );
+      this->state_machine().replace( Game::State::GameOver, data );
     } break;
 
     case Game::State::Pause:
     {
-      this->state()->set_state( PauseStatePtr( new PauseState( this->game ) ), data );
+      // Pause is an overlay used from both PlayState and GameOverState.
+      this->state_machine().push_state( Game::State::Pause, data );
     } break;
 
     case Game::State::ConfirmationDialog:
     {
-      this->state()->set_state( ConfirmationDialogStatePtr( new ConfirmationDialogState( this->game ) ), data );
+      // The dialog is an overlay used from both CardsMenuState and
+      // GameOverState, so push_state() is used rather than parent-checked
+      // push().
+      this->state_machine().push_state( Game::State::ConfirmationDialog, data );
     } break;
 
     case Game::State::MainMenu:
     {
-      auto state_ptr =
-        MainMenuStatePtr( new MainMenuState(this->game) );
-
-      this->state()->set_state( std::move(state_ptr), data );
+      // Clear any active states or overlays and push MainMenu as the root.
+      this->state_machine().clear( data );
+      this->state_machine().push_state( Game::State::MainMenu, data );
     } break;
+#if 0 // not impl yet
+    case Game::State::CreditsMenu:
+    case Game::State::OptionsMenu:
+#endif
   }
 }
 
@@ -1275,9 +1439,13 @@ Game::fade_window(  real32 duration, const nom::Color4i& color,
   }
 }
 
+// TODO(JEFF): Always prompt the end-user before exiting the game
 void Game::on_game_quit(const nom::Event& evt)
 {
-  this->on_app_quit(evt);
+  NOM_ASSERT(this->state() != nullptr);
+  //if(this->state()->current_state_id() == Game::State::MainMenu) {
+    this->on_app_quit(evt);
+  // }
 }
 
 std::shared_ptr<nom::IActionObject> Game::
@@ -1498,26 +1666,12 @@ Game::load_player_hand( Board* board, CardHand* p1_hand, CardHand* p2_hand,
 
 bool Game::player_deck_exists() const
 {
-  File fp;
-  bool result = false;
-
-  const auto PLAYER_DECK_PATH =
-    this->game->paths_["PLAYER_DECK_PATH"];
-  result = fp.exists(PLAYER_DECK_PATH);
-
-  return result;
+  return filesystem::exists( this->game->paths_["PLAYER_DECK_PATH"] );
 }
 
 bool Game::opponent_deck_exists() const
 {
-  File fp;
-  bool result = false;
-
-  const auto OPPONENT_DECK_PATH =
-    this->game->paths_["OPPONENT_DECK_PATH"];
-  result = fp.exists(OPPONENT_DECK_PATH);
-
-  return result;
+  return filesystem::exists( this->game->paths_["OPPONENT_DECK_PATH"] );
 }
 
 void Game::dump_board()
@@ -1556,33 +1710,79 @@ void Game::dump_collection(PlayerIndex player_index)
 
 bool Game::init_config_paths()
 {
-  nom::File fp;
-  nom::Path p;
+  using namespace std;
   auto& paths = this->game->paths_;
 
-  const std::string ROOT_CONFIG_FILENAME = "config_game.json";
-  const std::string HI_RES_CONFIG_FILENAME = "config_assets-hi-res.json";
-  const std::string LOW_RES_CONFIG_FILENAME = "config_assets-low-res.json";
-
   // NOTE: Root configuration files
-  paths["CFG_DIR"] =
-    fp.user_app_support_path() + p.native() + APP_NAME + p.native();
+  const string ROOT_CONFIG_FILENAME = "config_game.json";
+  const string HI_RES_CONFIG_FILENAME = "config_assets-hi-res.json";
+  const string LOW_RES_CONFIG_FILENAME = "config_assets-low-res.json";
 
-  if( fp.exists(paths["CFG_DIR"]) == false ) {
+  // Build the user config directory path (formerly fp.user_app_support_path()).
+  string user_config_dir;
+  const char* xdg_config = ::getenv("XDG_CONFIG_HOME");
+  const char* home = ::getenv("HOME");
+  if( xdg_config != nullptr && xdg_config[0] != '\0' ) {
+    user_config_dir = xdg_config;
+  } else if( home != nullptr ) {
+    user_config_dir = string(home) + "/.config";
+  }
+
+  // Candidate directories to search for the game's configuration files.
+  std::vector<filesystem::path> try_paths;
+
+  const char* ttcards_dir = ::getenv("TTCARDS_DIR");
+  if( ttcards_dir != nullptr && ttcards_dir[0] != '\0' ) {
+    try_paths.push_back( filesystem::path(ttcards_dir) );
+  }
+  // Always put user config path in front of the list
+  if( user_config_dir.empty() == false ) {
+    try_paths.push_back( filesystem::path(user_config_dir) / APP_NAME );
+    try_paths.push_back( filesystem::path(user_config_dir) /
+                         nom::to_lowercase_string(APP_NAME) );
+  }
+
+  // Last resort
+  if( this->working_directory.empty() == false ) {
+    try_paths.push_back( filesystem::path(this->working_directory) );
+  }
+
+  vector<filesystem::path> ok_paths;
+  for( const auto& candidate : try_paths ) {
+    if( filesystem::exists(candidate) == false ) {
+      cout << "!EEXIST: " << candidate.native() << endl;
+    } else {
+      ok_paths.push_back(candidate);
+    }
+  }
+
+  if( ok_paths.empty() == true ) {
+    NOM_LOG_ERR( TTCARDS_LOG_CATEGORY_APPLICATION,
+                 "Could not find a valid configuration directory" );
     return false;
   }
 
-  paths["ROOT_CONFIG_PATH"] = paths["CFG_DIR"] + ROOT_CONFIG_FILENAME;
-  paths["HI_RES_CONFIG_PATH"] = paths["CFG_DIR"] + HI_RES_CONFIG_FILENAME;
-  paths["LOW_RES_CONFIG_PATH"] = paths["CFG_DIR"] + LOW_RES_CONFIG_FILENAME;
+  // Prefer the first existing candidate; the working directory (Resources)
+  // is the runtime default.
+  filesystem::path cfg_dir = ok_paths.front();
+  paths["CFG_DIR"] = cfg_dir.native() + native_sep();
+
+  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_APPLICATION,
+                "CFG_DIR:", paths["CFG_DIR"] );
+
+  paths["ROOT_CONFIG_PATH"] = (cfg_dir / ROOT_CONFIG_FILENAME).native();
+  paths["HI_RES_CONFIG_PATH"] = (cfg_dir / HI_RES_CONFIG_FILENAME).native();
+  paths["LOW_RES_CONFIG_PATH"] = (cfg_dir / LOW_RES_CONFIG_FILENAME).native();
+
+  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_APPLICATION,
+                "init_config_paths succeeded" );
 
   return true;
 }
 
 bool Game::init_game_paths(GameConfig* cfg)
 {
-  nom::File fp;
-  nom::Path p;
+  using namespace std;
   auto& paths = this->game->paths_;
 
   NOM_ASSERT(cfg != nullptr);
@@ -1590,28 +1790,28 @@ bool Game::init_game_paths(GameConfig* cfg)
     return false;
   }
 
-  const std::string DEBUG_DATA_DIR = "Debug";
-  const std::string SAVE_SCREENSHOT_DIR = "Screenshots";
+  const string DEBUG_DATA_DIR = "Debug";
+  const string SAVE_SCREENSHOT_DIR = "Screenshots";
 
-  const std::string SAVE_GAME_DIR =
+  const string SAVE_GAME_DIR =
     cfg->get_string("SAVE_GAME_DIR", "SavedGames");
 
-  const std::string SAVE_GAME_DECK_DIR =
+  const string SAVE_GAME_DECK_DIR =
     cfg->get_string("SAVE_GAME_DECK_DIR", "Decks");
 
-  const std::string CARDS_DB_FILENAME =
+  const string CARDS_DB_FILENAME =
     cfg->get_string("CARDS_DB_FILENAME", "cards.json");
 
-  const std::string SAVE_GAME_FILENAME =
+  const string SAVE_GAME_FILENAME =
     cfg->get_string("SAVE_GAME_FILENAME", "game.json");
 
-  const std::string PLAYER_DECK_FILENAME =
+  const string PLAYER_DECK_FILENAME =
     cfg->get_string("PLAYER_DECK_FILENAME", "player.json");
 
-  const std::string OPPONENT_DECK_FILENAME =
+  const string OPPONENT_DECK_FILENAME =
     cfg->get_string("OPPONENT_DECK_FILENAME", "opponent.json");
 
-  const std::string EXTRA_CARD_TEXTURE_DIR =
+  const string EXTRA_CARD_TEXTURE_DIR =
     cfg->get_string("EXTRA_CARD_TEXTURE_DIR", "Cards");
 
   // NOTE: Base file name and extensions
@@ -1623,68 +1823,177 @@ bool Game::init_game_paths(GameConfig* cfg)
   // IMPORTANT: The following paths are expected to resolve to valid, absolute
   // file paths, with a trailing platform-dependent path delimiter.
 
+  const string PATH_SEP = native_sep();
+
   // Resources
   paths["DATA_DIR"] = nom::file_root();
 
   // in-game screen-shots storage
   paths["SAVE_SCREENSHOT_DIR"] =
-    paths["CFG_DIR"] + SAVE_SCREENSHOT_DIR + p.native();
+    (filesystem::path(paths["CFG_DIR"]) / SAVE_SCREENSHOT_DIR).native() + PATH_SEP;
 
-  paths["DEBUG_DATA_DIR"] = paths["DATA_DIR"] + DEBUG_DATA_DIR + p.native();
+  paths["DEBUG_DATA_DIR"] =
+    (filesystem::path(paths["DATA_DIR"]) / DEBUG_DATA_DIR).native() + PATH_SEP;
   paths["SAVE_GAME_DIR"] =
-    paths["CFG_DIR"] + SAVE_GAME_DIR + p.native();
+    (filesystem::path(paths["CFG_DIR"]) / SAVE_GAME_DIR).native() + PATH_SEP;
   paths["SAVE_DECK_DIR"] =
-    paths["SAVE_GAME_DIR"] + SAVE_GAME_DECK_DIR + p.native();
-  paths["EXTRA_CARD_TEXTURE_DIR"] = paths["CFG_DIR"] + EXTRA_CARD_TEXTURE_DIR +
-    p.native();
+    (filesystem::path(paths["SAVE_GAME_DIR"]) / SAVE_GAME_DECK_DIR).native() + PATH_SEP;
+  paths["EXTRA_CARD_TEXTURE_DIR"] =
+    (filesystem::path(paths["CFG_DIR"]) / EXTRA_CARD_TEXTURE_DIR).native() + PATH_SEP;
 
-  paths["CARDS_DB_PATH"] = paths["DATA_DIR"] + CARDS_DB_FILENAME;
-  paths["SAVE_GAME_PATH"] = paths["SAVE_GAME_DIR"] + SAVE_GAME_FILENAME;
-  paths["PLAYER_DECK_PATH"] = paths["SAVE_DECK_DIR"] + PLAYER_DECK_FILENAME;
-  paths["OPPONENT_DECK_PATH"] = paths["SAVE_DECK_DIR"] + OPPONENT_DECK_FILENAME;
+  paths["CARDS_DB_PATH"] =
+    (filesystem::path(paths["DATA_DIR"]) / CARDS_DB_FILENAME).native();
+  paths["SAVE_GAME_PATH"] =
+    (filesystem::path(paths["SAVE_GAME_DIR"]) / SAVE_GAME_FILENAME).native();
+  paths["PLAYER_DECK_PATH"] =
+    (filesystem::path(paths["SAVE_DECK_DIR"]) / PLAYER_DECK_FILENAME).native();
+  paths["OPPONENT_DECK_PATH"] =
+    (filesystem::path(paths["SAVE_DECK_DIR"]) / OPPONENT_DECK_FILENAME).native();
 
   // TODO: Add a command line switch to access a dump of these paths?
-  std::string key;
-  std::string path;
   for( auto itr = paths.begin(); itr != paths.end(); ++itr ) {
-    key = itr->first;
-    path = itr->second;
-
-    NOM_LOG_DEBUG(  TTCARDS_LOG_CATEGORY_CFG,
-                    "path key:", key, ":", path );
+    NOM_LOG_DEBUG( TTCARDS_LOG_CATEGORY_CFG,
+                   "path key:", itr->first, ":", itr->second );
   }
+
+  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_APPLICATION,
+                "init_game_paths succeeded" );
 
   return true;
 }
 
+#if defined(TTCARDS_ENABLE_AUDIO)
+nom::audio::Sound*
+Game::load_sound(const std::string& filename, bool streaming)
+{
+  if( filename.empty() ) {
+    return nullptr;
+  }
+
+  nom::audio::SoundManager::add_sound(filename, streaming);
+  nom::audio::Sound* sound = nom::audio::SoundManager::find_sound(filename);
+  if( sound == nullptr || sound->duration() <= 0.0 || sound->channels() <= 0 ) {
+    NOM_LOG_WARN( TTCARDS_LOG_CATEGORY_AUDIO,
+                  "Could not load audio resource:", filename );
+    return nullptr;
+  }
+
+  return sound;
+}
+
+void Game::play_sound(nom::audio::Sound* sound, nom::real32 gain)
+{
+  if( this->audio_dev_ == nullptr || sound == nullptr ) {
+    return;
+  }
+
+  this->audio_dev_->play_sound(sound, gain);
+  // Attach an OpenAL source at offset 0.0s, then apply AL_GAIN immediately so
+  // short SFX are not clipped or muted for a frame on reused sources whose
+  // detach_source() zeroed AL_GAIN.
+  this->audio_dev_->update(0.0f);
+  this->audio_dev_->update(0.0f);
+}
+
+void Game::play_music(nom::audio::Sound* track, nom::real32 gain)
+{
+  if( this->audio_dev_ == nullptr || track == nullptr ) {
+    return;
+  }
+
+  const auto state = this->audio_dev_->playback_state(track);
+  if( state == nom::audio::SOURCE_STATE_PLAYING ) {
+    return;
+  }
+
+  if( state == nom::audio::SOURCE_STATE_PAUSED ) {
+    this->audio_dev_->set_playback_state(track, nom::audio::SOURCE_STATE_PLAYING);
+    return;
+  }
+
+  track->seek(0.0);
+  this->audio_dev_->play_sound(track, gain);
+  this->audio_dev_->update(0.0f);
+  this->audio_dev_->update(0.0f);
+}
+
+void Game::stop_music(nom::audio::Sound* track)
+{
+  if( this->audio_dev_ == nullptr || track == nullptr ) {
+    return;
+  }
+
+  const auto state = this->audio_dev_->playback_state(track);
+  if( state == nom::audio::SOURCE_STATE_PLAYING ||
+      state == nom::audio::SOURCE_STATE_PAUSED )
+  {
+    this->audio_dev_->seek_sound(track, track->duration());
+    this->audio_dev_->set_playback_state(track, nom::audio::SOURCE_STATE_STOPPED);
+  }
+}
+#endif
+
 void Game::pause_music()
 {
-  this->game->theme_track_->togglePause();
-  this->game->winning_track->togglePause();
+#if defined(TTCARDS_ENABLE_AUDIO)
+  if( this->game->audio_dev_ == nullptr ) {
+    return;
+  }
+
+  auto toggle_track = [this](nom::audio::Sound* track) {
+    if( track == nullptr ) {
+      return;
+    }
+
+    const auto state = this->game->audio_dev_->playback_state(track);
+    if( state == nom::audio::SOURCE_STATE_PLAYING ) {
+      this->game->audio_dev_->pause(track);
+    } else if( state == nom::audio::SOURCE_STATE_PAUSED ) {
+      this->game->audio_dev_->set_playback_state(
+        track, nom::audio::SOURCE_STATE_PLAYING );
+    }
+  };
+
+  toggle_track(this->game->theme_track_);
+  toggle_track(this->game->winning_track);
+#endif
 }
 
 void Game::mute_volume()
 {
-  auto current_volume = this->game->listener_->volume();
-
-  if( current_volume >= 100.0f ) {
-    this->game->set_volume(0.0f);
-  } else if( current_volume <= 0.0f ) {
-    this->game->set_volume(100.0f);
+#if defined(TTCARDS_ENABLE_AUDIO)
+  if( this->game->audio_dev_ == nullptr ) {
+    return;
   }
+
+  if( this->game->audio_dev_->muted() ) {
+    this->game->audio_dev_->unmute();
+  } else {
+    this->game->audio_dev_->mute();
+  }
+
+  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_AUDIO, "muted:",
+                this->game->audio_dev_->muted(), "volume:",
+                this->game->audio_dev_->master_volume() );
+#endif
 }
 
 void Game::set_volume(nom::real32 gain)
 {
-  this->game->listener_->set_volume(gain);
+#if defined(TTCARDS_ENABLE_AUDIO)
+  if( this->game->audio_dev_ == nullptr ) {
+    return;
+  }
 
-  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_APPLICATION, "volume:",
-                this->game->listener_->volume() );
+  this->game->audio_dev_->set_master_volume(gain);
+
+  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_AUDIO, "volume:",
+                this->game->audio_dev_->master_volume() );
+#endif
 }
 
 void Game::save_screenshot()
 {
-  nom::Path p;
   const std::string filename =
     this->game->paths_["SAVE_SCREENSHOT_DIR"] + "Screenshot.png";
 
@@ -1692,6 +2001,9 @@ void Game::save_screenshot()
     NOM_LOG_ERR(  TTCARDS_LOG_CATEGORY_APPLICATION,
                   "Could not dump the screen shot to:", filename );
   }
+
+  NOM_LOG_INFO(TTCARDS_LOG_CATEGORY_APPLICATION,
+    "Saved screenshot to", filename);
 }
 
 void Game::reload_config()
@@ -1714,15 +2026,92 @@ void Game::reload_config()
 
   NOM_ASSERT(this->state() != nullptr);
 
+  // NOTE(JEFF): Ideally, we would not force a state change here, but this is
+  // the best way to ensure that everything is reloaded properly with new
+  // values applied. This needs more testing in any case!
   this->game->set_state(Game::State::MainMenu);
+  this->state_machine().update(0.0f);
 
   this->game->debug_game_ =
     this->game->config_->get_bool("DEBUG_GAME", false);
 }
 
+std::vector<nom::JoystickID> Game::connected_controller_ids() const
+{
+  std::vector<nom::JoystickID> ids;
+  const int num_joysticks = nom::Joystick::num_joysticks();
+
+  for( int idx = 0; idx < num_joysticks; ++idx ) {
+    if( nom::GameController::compatible_joystick(idx) == false ) {
+      continue;
+    }
+
+    const nom::JoystickID dev_id = nom::GameController::device_id(idx);
+    if( dev_id >= 0 ) {
+      ids.push_back(dev_id);
+    }
+  }
+
+  if( ids.empty() && this->joystick_id_ >= 0 ) {
+    ids.push_back(this->joystick_id_);
+  }
+
+  return ids;
+}
+
+void Game::on_game_controller_add(nom::JoystickIndex dev_index)
+{
+  const std::string dev_name = nom::Joystick::name(dev_index);
+  const nom::JoystickID dev_id = nom::GameController::device_id(dev_index);
+
+  if( dev_id >= 0 ) {
+    this->joystick_id_ = dev_id;
+  }
+
+  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_INPUT,
+                "Game controller connected:", dev_name,
+                "(index:", dev_index, "ID:", dev_id, ")" );
+}
+
+void Game::on_game_controller_remove(nom::JoystickID dev_id)
+{
+  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_INPUT,
+                "Game controller disconnected (ID:", dev_id, ")" );
+
+  if( this->joystick_id_ == dev_id ) {
+    this->joystick_id_ = -1;
+
+    const auto remaining_ids = this->connected_controller_ids();
+    if( !remaining_ids.empty() ) {
+      this->joystick_id_ = remaining_ids.front();
+      NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_INPUT,
+                    "Switched active game controller to ID:",
+                    this->joystick_id_ );
+    }
+  }
+}
+
+void Game::on_input_event(const nom::Event& evt)
+{
+  switch( evt.type )
+  {
+    default: break;
+
+    case nom::Event::GAME_CONTROLLER_ADDED:
+    {
+      this->on_game_controller_add(evt.cdevice.id);
+    } break;
+
+    case nom::Event::GAME_CONTROLLER_REMOVED:
+    {
+      this->on_game_controller_remove(evt.cdevice.id);
+    } break;
+  }
+}
+
 void Game::on_window_shown(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Update simulation at X frames per second; this uses however many CPU
   // cycles necessary to sustain the frame rate.
@@ -1732,7 +2121,7 @@ void Game::on_window_shown(const nom::Event& evt)
 
 void Game::on_window_hidden(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Throttle simulation speed; use less CPU cycles for update
   this->set_show_fps(false);
@@ -1741,7 +2130,7 @@ void Game::on_window_hidden(const nom::Event& evt)
 
 void Game::on_window_minimized(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Throttle simulation speed; use less CPU cycles for update
   this->set_show_fps(false);
@@ -1750,7 +2139,7 @@ void Game::on_window_minimized(const nom::Event& evt)
 
 void Game::on_window_restored(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Update simulation at X frames per second; this uses however many CPU
   // cycles necessary to sustain the frame rate.
@@ -1760,7 +2149,7 @@ void Game::on_window_restored(const nom::Event& evt)
 
 void Game::on_window_keyboard_focus(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Update simulation at X frames per second; this uses however many CPU
   // cycles necessary to sustain the frame rate.
@@ -1772,7 +2161,7 @@ void Game::on_window_keyboard_focus(const nom::Event& evt)
 
 void Game::on_window_keyboard_focus_lost(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Throttle simulation speed; use less CPU cycles for update
   this->set_show_fps(false);
@@ -1783,7 +2172,7 @@ void Game::on_window_keyboard_focus_lost(const nom::Event& evt)
 
 void Game::on_window_mouse_focus(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Update simulation at X frames per second; this uses however many CPU
   // cycles necessary to sustain the frame rate.
@@ -1795,7 +2184,7 @@ void Game::on_window_mouse_focus(const nom::Event& evt)
 
 void Game::on_window_mouse_focus_lost(const nom::Event& evt)
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_EVENTS, NOM_LOG_PRIORITY_DEBUG);
 
   // NOTE: Throttle simulation speed; use less CPU cycles for update
   this->set_show_fps(false);

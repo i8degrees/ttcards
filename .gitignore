@@ -1,5 +1,8 @@
 # Project Folders
 build/
+build.*/
+!build.*/.placeholder
+dist/
 tmp/
 install_options
 
@@ -13,6 +16,7 @@ install_options
 *.mp3
 *.ogg
 #*.wav
+wiki.git
 wiki
 
 #Resources/audio
@@ -25,3 +29,29 @@ src/version.hpp
 
 # EMCC
 public/
+
+# mac osx build
+macos/
+
+# docs
+wiki
+docs/html/*
+!docs/.placeholder
+
+# symbolic links
+third-party
+
+# vcpkg related
+vcpkg_installed/*
+!vcpkg-lock.json
+
+#################################
+# AI Hidden Runtime & Scratchpad
+#################################
+
+.agent/observations/
+.agent/memory/
+.agent/security/
+
+.omp/reports/
+

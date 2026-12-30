@@ -37,12 +37,12 @@ namespace tt {
 
 CardCollection::CardCollection()
 {
-  NOM_LOG_TRACE ( TTCARDS_LOG_CATEGORY_TRACE );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_DEBUG );
 }
 
 CardCollection::~CardCollection()
 {
-  NOM_LOG_TRACE ( TTCARDS_LOG_CATEGORY_TRACE );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_DEBUG );
 }
 
 void CardCollection::clear()

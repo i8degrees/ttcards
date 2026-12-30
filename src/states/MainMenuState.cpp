@@ -29,6 +29,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "MainMenuState.hpp"
 
 // Private headers
+#include <nomlib/system/filesystem.hpp>
+
 #include "helpers.hpp"
 
 // Forward declarations
@@ -39,20 +41,19 @@ using namespace nom;
 namespace tt {
 
 MainMenuState::MainMenuState(nom::SDLApp* object) :
-  nom::IState(Game::State::MainMenu),
-  game( NOM_SCAST(Game*, object) )
+  tt::GameState( object, Game::State::MainMenu, "MainMenuState" )
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES);
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 MainMenuState::~MainMenuState()
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES);
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 void MainMenuState::on_init(nom::void_ptr data)
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG);
 
   nom::size_type menu_element = 0;
 
@@ -106,8 +107,11 @@ void MainMenuState::on_init(nom::void_ptr data)
   this->game->cursor_->set_sprite_sheet(this->game->right_cursor_frames_);
   this->game->cursor_->set_frame(INTERFACE_CURSOR_SHOWN);
 
-  nom::InputActionMapper state;
+  this->install_input_bindings();
+}
 
+void MainMenuState::init_input_bindings(nom::InputActionMapper& state)
+{
   auto cursor_prev( [=](const nom::Event& evt) {
     this->cursor_prev();
   });
@@ -126,10 +130,10 @@ void MainMenuState::on_init(nom::void_ptr data)
 
   // ...Keyboard input mappings...
 
-  state.insert("cursor_prev", nom::KeyboardAction(SDLK_UP), cursor_prev);
-  state.insert("cursor_next", nom::KeyboardAction(SDLK_DOWN), cursor_next);
+  state.insert("cursor_prev", nom::KeyboardAction(nom::Key::UP), cursor_prev);
+  state.insert("cursor_next", nom::KeyboardAction(nom::Key::DOWN), cursor_next);
   state.insert( "confirm_selection",
-                nom::KeyboardAction(SDLK_RETURN), confirm_selection );
+                nom::KeyboardAction(nom::Key::RETURN), confirm_selection );
 
   // ...Mouse wheel input mappings...
 
@@ -143,33 +147,28 @@ void MainMenuState::on_init(nom::void_ptr data)
                 nom::InputState::RELEASED ), confirm_mouse_cursor_move );
 
   // ...Joystick input mappings...
-  auto& joystick_id = this->game->joystick_id_;
-
-  state.insert( "cursor_prev",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_UP), cursor_prev );
-  state.insert( "cursor_next", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_DOWN), cursor_next );
-  state.insert( "confirm_selection",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_START), confirm_selection );
-
-  this->game->input_mapper.erase("MainMenuState");
-  this->game->input_mapper.insert("MainMenuState", state, true);
-  this->game->input_mapper.activate_only("MainMenuState");
-  this->game->input_mapper.activate("Game");
+  for( const auto joystick_id : this->game->connected_controller_ids() ) {
+    state.insert( "cursor_prev",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_UP), cursor_prev );
+    state.insert( "cursor_next", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_DOWN), cursor_next );
+    state.insert( "confirm_selection",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_START), confirm_selection );
+  }
 }
 
 void MainMenuState::on_exit(nom::void_ptr data)
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG);
 
   this->game->actions_.cancel_actions();
 }
 
 void MainMenuState::on_pause(nom::void_ptr data)
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG);
 
   // Hide the cursor so that it doesn't show up during undesirable states such
   // as during the ConfirmationDialogState or Pause states.
@@ -178,21 +177,19 @@ void MainMenuState::on_pause(nom::void_ptr data)
 
 void MainMenuState::on_resume(nom::void_ptr data)
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG);
 
   // Restore the rendering of the game cursor
   this->game->cursor_->set_frame(INTERFACE_CURSOR_SHOWN);
-
-  // Ensure that the correct input contexts are reset
-  this->game->input_mapper.activate_only("MainMenuState");
-  this->game->input_mapper.activate("Game");
 }
 
-void MainMenuState::on_update(nom::real32 delta_time)
+bool MainMenuState::on_update(nom::real32 delta_time)
 {
   this->update_cursor();
 
   this->game->window.update();
+
+  return false;
 }
 
 void MainMenuState::on_draw(nom::RenderWindow& target)
@@ -217,7 +214,7 @@ void MainMenuState::on_draw(nom::RenderWindow& target)
 
 bool MainMenuState::on_event(const nom::Event& evt)
 {
-  return false;
+  return GameState::on_event(evt);
 }
 
 void MainMenuState::on_mouse_button_up(const nom::Event& evt)
@@ -237,7 +234,9 @@ void MainMenuState::on_mouse_button_up(const nom::Event& evt)
     if( menu_text_bounds.contains(mouse_input) ) {
 
       this->set_cursor_position( (itr)->first );
-      this->game->cursor_move->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_move);
+#endif
       this->on_confirm_selection(evt);
       break;
     }
@@ -246,7 +245,6 @@ void MainMenuState::on_mouse_button_up(const nom::Event& evt)
 
 void MainMenuState::on_confirm_selection(const nom::Event& evt)
 {
-  File fp;
   auto& paths = this->game->paths_;
 
   const real32 FADE_DURATION = 1.0f;
@@ -265,7 +263,9 @@ void MainMenuState::on_confirm_selection(const nom::Event& evt)
     case MENU_ENTRY_CONTINUE:
     {
       if( this->continue_game_ == false ) {
-        this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+        this->game->play_sound(this->game->cursor_wrong);
+#endif
         break;
       }
 
@@ -274,7 +274,9 @@ void MainMenuState::on_confirm_selection(const nom::Event& evt)
         NOM_LOG_ERR(  TTCARDS_LOG_CATEGORY_APPLICATION,
                       "Could not load the player's deck:",
                       paths["PLAYER_DECK_PATH"] );
-        this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+        this->game->play_sound(this->game->cursor_wrong);
+#endif
         break;
       }
 
@@ -286,12 +288,16 @@ void MainMenuState::on_confirm_selection(const nom::Event& evt)
         NOM_LOG_ERR(  TTCARDS_LOG_CATEGORY_APPLICATION,
                       "Could not load the opponent's deck:",
                       paths["OPPONENT_DECK_PATH"] );
-        this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+        this->game->play_sound(this->game->cursor_wrong);
+#endif
         break;
       }
 
       auto fade_transistion( [=]() {
-        this->game->load_game_sfx->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+        this->game->play_sound(this->game->load_game_sfx);
+#endif
         this->game->set_state(Game::State::CardsMenu);
       });
 
@@ -302,14 +308,16 @@ void MainMenuState::on_confirm_selection(const nom::Event& evt)
 
     case MENU_ENTRY_NEW_GAME:
     {
-      NOM_ASSERT( fp.exists(paths["CARDS_DB_PATH"]) == true );
+      NOM_ASSERT( filesystem::exists(paths["CARDS_DB_PATH"]) == true );
 
       if( this->game->load_new_deck(p1_db, paths["CARDS_DB_PATH"]) == false ) {
         // Err; could not open or parse file?
         NOM_LOG_ERR(  TTCARDS_LOG_CATEGORY_APPLICATION,
                       "Could not load the player's deck:",
                       paths["CARDS_DB_PATH"] );
-        this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+        this->game->play_sound(this->game->cursor_wrong);
+#endif
         break;
       }
 
@@ -318,12 +326,16 @@ void MainMenuState::on_confirm_selection(const nom::Event& evt)
         NOM_LOG_ERR(  TTCARDS_LOG_CATEGORY_APPLICATION,
                       "Could not load the opponent's deck:",
                       paths["CARDS_DB_PATH"] );
-        this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+        this->game->play_sound(this->game->cursor_wrong);
+#endif
         break;
       }
 
       auto fade_transistion( [=]() {
-        this->game->load_game_sfx->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+        this->game->play_sound(this->game->load_game_sfx);
+#endif
         this->game->set_state(Game::State::CardsMenu);
       });
 
@@ -335,19 +347,25 @@ void MainMenuState::on_confirm_selection(const nom::Event& evt)
     case MENU_ENTRY_VIEW_CARDS:
     {
       // TODO: Implement!
-      this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_wrong);
+#endif
     } break;
 
     case MENU_ENTRY_OPTIONS:
     {
       // TODO: Implement!
-      this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_wrong);
+#endif
     } break;
 
     case MENU_ENTRY_CREDITS:
     {
       // TODO: Implement!
-      this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_wrong);
+#endif
     } break;
 
     case MENU_ENTRY_QUIT:
@@ -444,8 +462,9 @@ void MainMenuState::cursor_prev()
     move_to_offset.x = 0;
     move_to_offset.y = -(this->cursor_pos_bounds_.at(pos).h);
     this->game->cursor_->translate(move_to_offset);
-
-    this->game->cursor_move->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+    this->game->play_sound(this->game->cursor_move);
+#endif
   }
 }
 
@@ -460,8 +479,9 @@ void MainMenuState::cursor_next()
     move_to_offset.x = 0;
     move_to_offset.y = this->cursor_pos_bounds_.at(pos).h;
     this->game->cursor_->translate(move_to_offset);
-
-    this->game->cursor_move->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+    this->game->play_sound(this->game->cursor_move);
+#endif
   }
 }
 

@@ -37,12 +37,12 @@ namespace tt {
 
 GameConfig::GameConfig()
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_VERBOSE);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_VERBOSE);
 }
 
 GameConfig::~GameConfig()
 {
-  NOM_LOG_TRACE_PRIO(TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_VERBOSE);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_VERBOSE);
 }
 
 std::string GameConfig::
@@ -106,7 +106,13 @@ GameConfig::get_real32(const std::string& node, nom::real32 default_value) const
 
   auto res = this->config_.find(node);
   if( res != this->config_.end() ) {
-    result = res->second.get_float();
+    if( res->second.double_type() ) {
+      result = res->second.get_float();
+    } else if( res->second.int_type() ) {
+      result = NOM_SCAST(real32, res->second.get_int());
+    } else if( res->second.uint_type() ) {
+      result = NOM_SCAST(real32, res->second.get_uint());
+    }
   }
 
   return result;
@@ -119,7 +125,13 @@ GameConfig::get_real64(const std::string& node, nom::real64 default_value) const
 
   auto res = this->config_.find(node);
   if( res != this->config_.end() ) {
-    result = res->second.get_double();
+    if( res->second.double_type() ) {
+      result = res->second.get_double();
+    } else if( res->second.int_type() ) {
+      result = NOM_SCAST(real64, res->second.get_int());
+    } else if( res->second.uint_type() ) {
+      result = NOM_SCAST(real64, res->second.get_uint());
+    }
   }
 
   return result;

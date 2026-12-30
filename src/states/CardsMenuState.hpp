@@ -38,6 +38,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <nomlib/system.hpp>
 
 #include "config.hpp"
+#include "GameState.hpp"
 #include "CardsPageDataSource.hpp"
 #include "Card.hpp"
 
@@ -47,7 +48,7 @@ namespace tt {
 class Game;
 class CardHand;
 
-class CardsMenuState: public nom::IState
+class CardsMenuState: public tt::GameState
 {
   public:
     CardsMenuState(nom::SDLApp* object);
@@ -55,14 +56,14 @@ class CardsMenuState: public nom::IState
     virtual ~CardsMenuState();
 
     /// \todo Change return type to bool
-    void on_init(nom::void_ptr data);
-    void on_exit( nom::void_ptr data );
+    void on_init(nom::void_ptr data) override;
+    void on_exit( nom::void_ptr data ) override;
 
-    void on_pause(nom::void_ptr data);
-    void on_resume(nom::void_ptr data);
+    void on_pause(nom::void_ptr data) override;
+    void on_resume(nom::void_ptr data) override;
 
-    void on_update(nom::real32 delta_time);
-    void on_draw(nom::RenderWindow& target);
+    bool on_update(nom::real32 delta_time) override;
+    void on_draw(nom::RenderWindow& target) override;
 
     /// \brief Render the player's card sprite.
     ///
@@ -76,6 +77,8 @@ class CardsMenuState: public nom::IState
   private:
     /// \brief The default event handler for this state.
     bool on_event(const nom::Event& ev) override;
+
+    void init_input_bindings(nom::InputActionMapper& state) override;
 
     /// \brief GUI event callback for mouse button actions.
     ///
@@ -150,8 +153,6 @@ class CardsMenuState: public nom::IState
     /// updated, and boolean FALSE when the sprite's position has **not** been
     /// updated, such as when the sprite is NULL.
     bool update_display_card();
-
-    Game* game = nullptr;
 
     std::shared_ptr<nom::Sprite> p1_selected_card_sprite_ = nullptr;
 

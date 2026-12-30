@@ -37,6 +37,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <nomlib/system.hpp>
 
 #include "config.hpp"
+#include "GameState.hpp"
 #include "types.hpp"
 #include "Card.hpp"
 #include "GameOverStateCursor.hpp"
@@ -58,7 +59,7 @@ const nom::Point2i TOP_GAMEOVER_CURSOR_ORIGIN =
 // Forward declarations
 class Game;
 
-class GameOverState: public nom::IState
+class GameOverState: public tt::GameState
 {
   public:
     GameOverState(nom::SDLApp* object, nom::void_ptr state);
@@ -67,14 +68,16 @@ class GameOverState: public nom::IState
 
   private:
     /// \todo Change return type to bool
-    void on_init(nom::void_ptr data);
-    void on_exit(nom::void_ptr data);
+    void on_init(nom::void_ptr data) override;
+    void on_exit(nom::void_ptr data) override;
 
-    void on_pause(nom::void_ptr data);
-    void on_resume(nom::void_ptr data);
+    void on_pause(nom::void_ptr data) override;
+    void on_resume(nom::void_ptr data) override;
 
     /// \brief The default event handler for this state.
     bool on_event(const nom::Event& ev) override;
+
+    void init_input_bindings(nom::InputActionMapper& state) override;
 
     /// \brief Method callback for mouse button actions.
     ///
@@ -84,8 +87,8 @@ class GameOverState: public nom::IState
     /// \brief User events handler for this state.
     void on_user_event(const nom::Event& ev);
 
-    void on_update(nom::real32 delta_time);
-    void on_draw(nom::RenderWindow& target);
+    bool on_update(nom::real32 delta_time) override;
+    void on_draw(nom::RenderWindow& target) override;
 
     std::shared_ptr<nom::IActionObject>
     create_scale_card_action(const std::shared_ptr<nom::Sprite>& sp);
@@ -95,8 +98,6 @@ class GameOverState: public nom::IState
 
     void play_gameover_animation( CardCollection* db, CardHand* phand,
                                   int card_pos );
-
-    Game* game;
 
     nom::uint32 gameover_state_;
 

@@ -35,10 +35,18 @@ Upon a successful build, you should have an OS X application bundle under your c
 
 ### Linux
 
-Linux builds are broken at the moment.
+#### using cmake presets
 
-~~Until I get around to writing the proper instructions, you may take a look at my
-.travis.yml build script in the project root of ttcards for hints!~~
+cmake >= v3.19
+```shell
+cmake --preset debug-clang-linux
+cmake --preset debug-clang-cl
+# ...
+```
+
+### Docker
+
+* [CI Docker Templates][wiki]
 
 ### Microsoft Windows Vista, 7, 8
 
@@ -93,3 +101,4 @@ I was interested in getting back into game programming, and thought this would b
   * [Triple Triad Flash Online](http://www.tripletriadflashonline.com/)
   * [Android Triple Triad](https://github.com/Viish/Android-Triple-Triad/)
   * [The 7 Elders](http://www.kongregate.com/games/TadeuBAS/the-7-elders/)
+

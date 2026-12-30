@@ -33,9 +33,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <string>
 #include <cstdlib>
 #include <memory>
+#include <vector>
 
 #include <nomlib/core.hpp>
-#include <nomlib/audio.hpp>
+#if defined(TTCARDS_ENABLE_AUDIO)
+  #include <nomlib/audio/audio.hpp>
+#endif
 #include <nomlib/graphics.hpp>
 #include <nomlib/actions.hpp>
 #include <nomlib/gui.hpp>
@@ -84,6 +87,14 @@ class Game: public nom::SDLApp
 
     /// \see SDLApp
     void set_state(nom::uint32 id, nom::void_ptr data = nullptr);
+
+    /// \brief Register all game states with the state machine.
+    void register_states();
+
+    /// \brief Accessor for the active SDLApp state machine.
+    ///
+    /// \remarks Mirrors the example App API; the pointer is owned by SDLApp.
+    nom::StateMachine& state_machine();
 
     bool
     init_game_rules(const GameConfig* config, tt::RegionRuleSet& region);
@@ -146,43 +157,46 @@ class Game: public nom::SDLApp
     /// flags.
     void dump_collection(PlayerIndex player_index);
 
-    /// Audio subsystem
-    std::unique_ptr<nom::IAudioDevice> audio_dev_;
+#if defined(TTCARDS_ENABLE_AUDIO)
+    /// \brief Play a loaded sound effect or audio sample.
+    void play_sound(nom::audio::Sound* sound, nom::real32 gain = 1.0f);
 
-    /// Master volume control
-    std::unique_ptr<nom::IListener> listener_;
+    /// \brief Start or resume playback of a streaming music track.
+    void play_music(nom::audio::Sound* track, nom::real32 gain = 1.0f);
 
-    static const int NUM_SOUND_BUFFERS = 9;
+    /// \brief Stop an active streaming music track cleanly.
+    void stop_music(nom::audio::Sound* track);
 
-    /// Audio buffers (one buffer per sound)
-    std::unique_ptr<nom::ISoundBuffer> sound_buffers[NUM_SOUND_BUFFERS];
+    /// Audio subsystem device (non-owned; managed by AudioDeviceLocator).
+    nom::audio::IAudioDevice* audio_dev_;
 
     /// Cursor has been moved sound event
-    std::unique_ptr<nom::ISoundSource> cursor_move;
+    nom::audio::Sound* cursor_move;
 
     /// Action has been canceled sound event
-    std::unique_ptr<nom::ISoundSource> cursor_cancel;
+    nom::audio::Sound* cursor_cancel;
 
     /// Invalid action sound event
-    std::unique_ptr<nom::ISoundSource> cursor_wrong;
+    nom::audio::Sound* cursor_wrong;
 
     /// Card has been placed sound event
-    std::unique_ptr<nom::ISoundSource> card_place;
+    nom::audio::Sound* card_place;
 
     /// Card has been flipped sound event
-    std::unique_ptr<nom::ISoundSource> card_flip;
+    nom::audio::Sound* card_flip;
 
     /// Load saved game sound event
-    std::unique_ptr<nom::ISoundSource> load_game_sfx;
+    nom::audio::Sound* load_game_sfx;
 
     /// Save game sound event
-    std::unique_ptr<nom::ISoundSource> save_game_sfx;
+    nom::audio::Sound* save_game_sfx;
 
-    std::unique_ptr<nom::ISoundSource> theme_track_;
+    /// Main background music track
+    nom::audio::Sound* theme_track_;
 
     /// Player 1 has won track
-    std::unique_ptr<nom::ISoundSource> winning_track;
-
+    nom::audio::Sound* winning_track;
+#endif
     // Font resources
     nom::Font card_font_;
     nom::Font gameover_font;
@@ -263,15 +277,19 @@ class Game: public nom::SDLApp
     nom::UIMessageBox info_box_;
     nom::UIMessageBox card_info_box_;
 
+    // TODO(JEFF): Relocate this enum outside of the class, in a common header
+    // file, such as config.hpp, types.hpp or so.
+    // State symbols must be non-zero; 0 is reserved for nom::NO_STATE.
     enum State
     {
-      CardsMenu = 0,
+      CardsMenu = 1,
       Play,
       GameOver,
       Pause,
       ConfirmationDialog,
       MainMenu,
-      Options,
+      CreditsMenu,
+      OptionsMenu,
     };
 
     nom::InputStateMapper input_mapper;
@@ -301,8 +319,18 @@ class Game: public nom::SDLApp
     /// \brief Toggle switch for in-game debugging features.
     bool debug_game_;
 
+    /// \brief Return the instance IDs of all currently connected game
+    /// controllers.
+    std::vector<nom::JoystickID> connected_controller_ids() const;
+
+    /// \brief Handle a newly connected or reconnected game controller.
+    void on_game_controller_add(nom::JoystickIndex dev_index);
+
+    /// \brief Handle a disconnected game controller.
+    void on_game_controller_remove(nom::JoystickID dev_id);
+
     nom::EventHandler evt_handler_;
-    nom::JoystickID joystick_id_ = 0;
+    nom::JoystickID joystick_id_ = -1;
 
     // Platform-dependent game file paths; configuration, saves, screen-shots
     typedef std::map<std::string, std::string> platform_paths;
@@ -324,6 +352,11 @@ class Game: public nom::SDLApp
     /// \see nom::set_file_root
     bool init_game_paths(GameConfig* cfg);
 
+#if defined(TTCARDS_ENABLE_AUDIO)
+    /// \brief Load a sound asset through nom::audio::SoundManager.
+    nom::audio::Sound* load_sound(const std::string& filename, bool streaming);
+#endif
+
     /// \brief Method callback action for pausing the music tracks in the game.
     ///
     /// \see nom::InputMapper.
@@ -337,7 +370,7 @@ class Game: public nom::SDLApp
 
     /// \brief Set a new master volume level.
     ///
-    /// \param gain A number between 0..100 (min/max).
+    /// \param gain Normalized master volume between 0.0 and 1.0.
     ///
     /// \todo Add OSD (on-screen display) of audio volume change
     void set_volume(nom::real32 gain);
@@ -357,6 +390,11 @@ class Game: public nom::SDLApp
     /// \todo Finish reloading of all the applicable game variables in here --
     /// i.e.: animations -- we only do DEBUG_GAME at the moment!
     void reload_config();
+
+    /// \brief Handle hardware input device events (controller hot-plug).
+    ///
+    /// \remarks Re-implements nom::SDLApp::on_input_event
+    void on_input_event(const nom::Event& evt) override;
 
     /// \brief The event handler that is called when our window is shown, such
     /// as upon initial creation, restored from a hidden or minimized state,

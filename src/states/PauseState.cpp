@@ -38,20 +38,19 @@ using namespace nom;
 namespace tt {
 
 PauseState::PauseState(nom::SDLApp* object) :
-  nom::IState( Game::State::Pause, nom::IState::Flags::BackRender, nom::IState::Type::Child),
-  game( NOM_SCAST(Game*, object) )
+  tt::GameState( object, Game::State::Pause, "PauseState" )
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 PauseState::~PauseState()
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 void PauseState::on_init(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   if( this->game->pause_window_.set_context(&this->game->gui_window_) == false )
   {
@@ -79,43 +78,56 @@ void PauseState::on_init(nom::void_ptr data)
 
   this->blink_update.start();
 
-  nom::InputActionMapper state;
-
-  auto pause_game( [=](const nom::Event& evt) {
-    this->game->state()->pop_state(nullptr);
-  });
-
-  // ...Keyboard mappings ...
-  state.insert("pause_game", nom::KeyboardAction(SDLK_p), pause_game);
-
-  // ...Joystick mappings ...
-  auto& joystick_id = this->game->joystick_id_;
-  state.insert( "pause_game", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_START), pause_game );
-
-  this->game->input_mapper.erase( "PauseState" );
-  this->game->input_mapper.insert( "PauseState", state, true );
-  this->game->input_mapper.activate_only( "PauseState" );
-  this->game->input_mapper.activate( "Game" );
-
-  // Disable all input contexts and leave access to only the global input
-  // mappings
-
-  // this->game->input_mapper.disable();
-  // this->game->input_mapper.activate_only( "Game" );
+  this->install_input_bindings();
 
   // Stop updating animations and do not show the game cursor
   this->game->actions_.pause();
   this->game->cursor_->set_frame(INTERFACE_CURSOR_HIDDEN);
+
+#if defined(TTCARDS_ENABLE_AUDIO)
+  if( this->game->audio_dev_ != nullptr ) {
+    if( this->game->theme_track_ != nullptr &&
+        this->game->audio_dev_->playback_state(this->game->theme_track_) ==
+          nom::audio::SOURCE_STATE_PLAYING )
+    {
+      this->game->audio_dev_->pause(this->game->theme_track_);
+      this->paused_theme_track_ = true;
+    }
+
+    if( this->game->winning_track != nullptr &&
+        this->game->audio_dev_->playback_state(this->game->winning_track) ==
+          nom::audio::SOURCE_STATE_PLAYING )
+    {
+      this->game->audio_dev_->pause(this->game->winning_track);
+      this->paused_winning_track_ = true;
+    }
+  }
+#endif
 
   this->game->pause_window_.set_title_text("PAUSE");
   this->game->pause_window_.set_message_text( tt::version_string() );
   this->game->pause_window_.show();
 }
 
+void PauseState::init_input_bindings(nom::InputActionMapper& state)
+{
+  auto pause_game( [=](const nom::Event& evt) {
+    this->game->state_machine().pop();
+  });
+
+  // ...Keyboard mappings ...
+  state.insert("pause_game", nom::KeyboardAction(nom::Key::P), pause_game);
+
+  // ...Joystick mappings ...
+  for( const auto joystick_id : this->game->connected_controller_ids() ) {
+    state.insert( "pause_game", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_START), pause_game );
+  }
+}
+
 void PauseState::on_exit(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   this->game->pause_window_.close();
 
@@ -125,24 +137,54 @@ void PauseState::on_exit(nom::void_ptr data)
   // Resume updating animations and show the game cursor
   this->game->cursor_->set_frame(INTERFACE_CURSOR_SHOWN);
   this->game->actions_.resume();
+
+#if defined(TTCARDS_ENABLE_AUDIO)
+  if( this->game->audio_dev_ != nullptr ) {
+    if( this->paused_theme_track_ &&
+        this->game->theme_track_ != nullptr &&
+        this->game->audio_dev_->playback_state(this->game->theme_track_) ==
+          nom::audio::SOURCE_STATE_PAUSED )
+    {
+      this->game->audio_dev_->set_playback_state(
+        this->game->theme_track_, nom::audio::SOURCE_STATE_PLAYING );
+    }
+    this->paused_theme_track_ = false;
+
+    if( this->paused_winning_track_ &&
+        this->game->winning_track != nullptr &&
+        this->game->audio_dev_->playback_state(this->game->winning_track) ==
+          nom::audio::SOURCE_STATE_PAUSED )
+    {
+      this->game->audio_dev_->set_playback_state(
+        this->game->winning_track, nom::audio::SOURCE_STATE_PLAYING );
+    }
+    this->paused_winning_track_ = false;
+  }
+#endif
 }
 
 void PauseState::on_pause(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 void PauseState::on_resume(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 bool PauseState::on_event(const nom::Event& ev)
 {
-  return false;
+  if( ev.type == nom::Event::GAME_CONTROLLER_ADDED ||
+      ev.type == nom::Event::GAME_CONTROLLER_REMOVED )
+  {
+    return GameState::on_event(ev);
+  }
+
+  return true;
 }
 
-void PauseState::on_update(nom::real32 delta_time)
+bool PauseState::on_update(nom::real32 delta_time)
 {
   this->game->pause_window_.set_title_text("PAUSE");
 
@@ -155,6 +197,8 @@ void PauseState::on_update(nom::real32 delta_time)
   this->game->gui_window_.update();
 
   this->game->window.update();
+
+  return false;
 }
 
 void PauseState::on_draw(nom::RenderWindow& target)

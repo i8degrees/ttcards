@@ -40,22 +40,19 @@ using namespace nom;
 namespace tt {
 
 CardsMenuState::CardsMenuState(nom::SDLApp* object) :
-  nom::IState( Game::State::CardsMenu ),
-  game( NOM_SCAST(Game*, object) )
+  tt::GameState( object, Game::State::CardsMenu, "CardsMenuState")
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 CardsMenuState::~CardsMenuState()
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
 void CardsMenuState::on_init(nom::void_ptr data)
 {
-  uint16 platform_key_mod = KMOD_LCTRL;
-
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   this->cursor_state_ = 0;
 
@@ -69,7 +66,11 @@ void CardsMenuState::on_init(nom::void_ptr data)
 
   auto& rules = this->game->rules_;
   auto cfg = this->game->config_.get();
-  this->game->init_game_rules(cfg, rules);
+  if(this->game->init_game_rules(cfg, rules) != true) {
+    NOM_LOG_ERR(TTCARDS_LOG_CATEGORY_APPLICATION,
+      "Failed to initialize game rules.");
+    exit(0);
+  }
 
   this->game->hand[PlayerIndex::PLAYER_1].init( this->game->card_res_.get(),
                                                 PlayerIndex::PLAYER_1 );
@@ -215,7 +216,28 @@ void CardsMenuState::on_init(nom::void_ptr data)
   this->game->cursor_->set_sprite_sheet(this->game->right_cursor_frames_);
   this->game->cursor_->set_frame(INTERFACE_CURSOR_SHOWN);
 
-  nom::InputActionMapper state;
+  this->install_input_bindings();
+
+  this->game->cards_menu_.show();
+
+#if defined(TTCARDS_ENABLE_AUDIO)
+  // Yeah buddy!
+  this->game->play_music(this->game->theme_track_);
+#endif
+  // Set the initial display card -- for selection -- to always be the first
+  // card of the player's deck, and always render the card as if it was
+  // already in the player's deck
+  Card card_sp = p1_db->front();
+  tt::set_card_id(card_sp, p1_hand.player_id() );
+
+  this->set_display_card(card_sp);
+}
+
+void CardsMenuState::init_input_bindings(nom::InputActionMapper& state)
+{
+  uint16 platform_key_mod = nom::KeyMod::LCTRL;
+  auto& p1_hand = this->game->hand[PlayerIndex::PLAYER_1];
+  auto p1_db = this->game->cards_db_[PlayerIndex::PLAYER_1].get();
 
   auto cursor_prev( [=](const nom::Event& evt) {
     this->cursor_prev();
@@ -233,6 +255,7 @@ void CardsMenuState::on_init(nom::void_ptr data)
     this->next_page();
   });
 
+  // !! candidate -- cursor_position is only specialized bit
   auto delete_card( [=](const nom::Event& evt) {
 
     // Player's rendered card
@@ -254,119 +277,77 @@ void CardsMenuState::on_init(nom::void_ptr data)
     this->add_player_card(card_sp);
   });
 
+  // !! candidate -- good
   auto start_game( [=](const nom::Event& evt) {
     this->game->set_state(Game::State::ConfirmationDialog);
   });
 
+  // !! candidate -- good
   // TODO: Rename to save_player_game0 ..?
   auto save_game0( [=](const nom::Event& evt) {
 
     if( this->save_player_hand("build0.json") == false ) {
-      this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_wrong);
+#endif
     }
 
+#if defined(TTCARDS_ENABLE_AUDIO)
     // Success!
-    this->game->save_game_sfx->Play();
+    this->game->play_sound(this->game->save_game_sfx);
+#endif
   });
 
   // TODO: Rename to save_player_game1 ..?
   auto save_game1( [=](const nom::Event& evt) {
-
     if( this->save_player_hand("build1.json") == false ) {
-      this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_wrong);
+#endif
     }
-
+#if defined(TTCARDS_ENABLE_AUDIO)
     // Success!
-    this->game->save_game_sfx->Play();
+    this->game->play_sound(this->game->save_game_sfx);
+#endif
   });
 
   // TODO: Rename to load_player_game0 ..?
   auto load_game0( [=](const nom::Event& evt) {
-
     if( this->load_player_hand("build0.json") == false ) {
-      this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_wrong);
+#endif
     }
-
+#if defined(TTCARDS_ENABLE_AUDIO)
     // Success!
-    this->game->save_game_sfx->Play();
+    this->game->play_sound(this->game->save_game_sfx);
+#endif
   });
 
   // TODO: Rename to load_player_game1 ..?
   auto load_game1( [=](const nom::Event& evt) {
-
     if( this->load_player_hand("build1.json") == false ) {
-      this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_wrong);
+#endif
     }
-
+#if defined(TTCARDS_ENABLE_AUDIO)
     // Success!
-    this->game->save_game_sfx->Play();
+    this->game->play_sound(this->game->save_game_sfx);
+#endif
   });
 
-  auto clear_player_hand( [=](const nom::Event& evt) mutable {
+  auto clear_player_hand( [=, &p1_hand](const nom::Event& evt) mutable {
 
     // Render an invalid card texture afterwards
     auto card_sp = Card::null;
     this->set_display_card(card_sp);
 
     this->erase_player_cards(&p1_hand);
-    this->game->card_place->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+    this->game->play_sound(this->game->card_place);
+#endif
   });
-
-  // ...Keyboard input mappings...
-
-  state.insert("cursor_prev", nom::KeyboardAction(SDLK_UP), cursor_prev);
-  state.insert("cursor_next", nom::KeyboardAction(SDLK_DOWN), cursor_next);
-  state.insert("prev_page", nom::KeyboardAction(SDLK_LEFT), prev_page);
-  state.insert("next_page", nom::KeyboardAction(SDLK_RIGHT), next_page);
-  state.insert("delete_card", nom::KeyboardAction(SDLK_d), delete_card);
-  state.insert("select_card", nom::KeyboardAction(SDLK_SPACE), select_card);
-  state.insert("start_game", nom::KeyboardAction(SDLK_RETURN), start_game);
-
-  state.insert("save_game0", nom::KeyboardAction(SDLK_1, KMOD_LALT), save_game0);
-  state.insert("save_game1", nom::KeyboardAction(SDLK_2, KMOD_LALT), save_game1);
-
-  state.insert( "load_game0", nom::KeyboardAction(SDLK_1, platform_key_mod),
-                load_game0 );
-  state.insert( "load_game1", nom::KeyboardAction(SDLK_2, platform_key_mod),
-                load_game1);
-  state.insert( "clear_player_hand", nom::KeyboardAction(SDLK_0,
-                platform_key_mod), clear_player_hand);
-
-  // ...Mouse wheel input mappings...
-
-  state.insert( "cursor_prev",
-                nom::MouseWheelAction(nom::MOUSE_WHEEL_UP), cursor_prev );
-  state.insert( "cursor_next",
-                nom::MouseWheelAction(nom::MOUSE_WHEEL_DOWN), cursor_next );
-  state.insert( "prev_page",
-                nom::MouseWheelAction(nom::MOUSE_WHEEL_LEFT), prev_page );
-  state.insert( "next_page",
-                nom::MouseWheelAction(nom::MOUSE_WHEEL_RIGHT), next_page );
-
-  // ...Joystick input mappings...
-  auto& joystick_id = this->game->joystick_id_;
-
-  state.insert( "cursor_prev",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_UP), cursor_prev );
-
-  state.insert( "cursor_next", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_DOWN), cursor_next );
-
-  state.insert( "prev_page", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_LEFT), prev_page );
-
-  state.insert( "next_page", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_RIGHT), next_page );
-
-  state.insert( "delete_card", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_B), delete_card );
-
-  state.insert( "select_card", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_A), select_card );
-
-  state.insert( "start_game", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_START), start_game );
 
 
   if( this->game->debug_game_ == true ) {
@@ -433,39 +414,77 @@ void CardsMenuState::on_init(nom::void_ptr data)
       }
     });
 
-    state.insert( "debug_p1_append_card", nom::KeyboardAction(SDLK_t),
+    state.insert( "debug_p1_append_card", nom::KeyboardAction(nom::Key::T),
                   debug_p1_append_card );
     state.insert( "debug_p1_append_cards",
-                  nom::KeyboardAction(SDLK_t, platform_key_mod),
+                  nom::KeyboardAction(nom::Key::T, platform_key_mod),
                   debug_p1_append_cards );
 
     state.insert( "debug_p1_erase_card",
-                  nom::KeyboardAction(SDLK_d, platform_key_mod),
+                  nom::KeyboardAction(nom::Key::D, platform_key_mod),
                   debug_p1_erase_card );
-  } // end if debug game is enabled
+  }
 
-  this->game->input_mapper.erase( "CardsMenuState" );
-  this->game->input_mapper.insert( "CardsMenuState", state, true );
-  this->game->input_mapper.activate_only( "CardsMenuState" );
-  this->game->input_mapper.activate( "Game" );
+  // ...Keyboard input mappings...
+  state.insert("cursor_prev", nom::KeyboardAction(nom::Key::UP), cursor_prev);
+  state.insert("cursor_next", nom::KeyboardAction(nom::Key::DOWN), cursor_next);
+  state.insert("prev_page", nom::KeyboardAction(nom::Key::LEFT), prev_page);
+  state.insert("next_page", nom::KeyboardAction(nom::Key::RIGHT), next_page);
+  state.insert("delete_card", nom::KeyboardAction(nom::Key::D), delete_card);
+  state.insert("select_card", nom::KeyboardAction(nom::Key::SPACE), select_card);
+  state.insert("start_game", nom::KeyboardAction(nom::Key::RETURN), start_game);
 
-  this->game->cards_menu_.show();
+  state.insert("save_game0", nom::KeyboardAction(nom::Key::NUM_1, nom::KeyMod::LALT), save_game0);
+  state.insert("save_game1", nom::KeyboardAction(nom::Key::NUM_2, nom::KeyMod::LALT), save_game1);
 
-  // Yeah buddy!
-  this->game->theme_track_->Play();
+  state.insert( "load_game0", nom::KeyboardAction(nom::Key::NUM_1, platform_key_mod),
+                load_game0 );
+  state.insert( "load_game1", nom::KeyboardAction(nom::Key::NUM_2, platform_key_mod),
+                load_game1);
+  state.insert( "clear_player_hand", nom::KeyboardAction(nom::Key::NUM_0,
+                platform_key_mod), clear_player_hand);
 
-  // Set the initial display card -- for selection -- to always be the first
-  // card of the player's deck, and always render the card as if it was
-  // already in the player's deck
-  Card card_sp = p1_db->front();
-  tt::set_card_id(card_sp, p1_hand.player_id() );
+  // ...Mouse wheel input mappings...
 
-  this->set_display_card(card_sp);
+  state.insert( "cursor_prev",
+                nom::MouseWheelAction(nom::MOUSE_WHEEL_UP), cursor_prev );
+  state.insert( "cursor_next",
+                nom::MouseWheelAction(nom::MOUSE_WHEEL_DOWN), cursor_next );
+  state.insert( "prev_page",
+                nom::MouseWheelAction(nom::MOUSE_WHEEL_LEFT), prev_page );
+  state.insert( "next_page",
+                nom::MouseWheelAction(nom::MOUSE_WHEEL_RIGHT), next_page );
+
+  // ...Gamecontroller input bindings ...
+  for( const auto joystick_id : this->game->connected_controller_ids() ) {
+    state.insert( "cursor_prev",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_UP), cursor_prev );
+
+    state.insert( "cursor_next", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_DOWN), cursor_next );
+
+    state.insert( "prev_page", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_LEFT), prev_page );
+
+    state.insert( "next_page", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_RIGHT), next_page );
+
+    // global actions
+    state.insert( "delete_card", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_B), delete_card );
+
+    state.insert( "select_card", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_A), select_card );
+
+    state.insert( "start_game", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_START), start_game );
+  }
 }
 
 void CardsMenuState::on_exit(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   this->game->cards_menu_.close();
   Rocket::Core::Factory::ClearStyleSheetCache();
@@ -476,7 +495,7 @@ void CardsMenuState::on_exit(nom::void_ptr data)
 
 void CardsMenuState::on_pause(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   // Hide the cursor so that it doesn't show up during undesirable states such
   // as during the ConfirmationDialogState or Pause states.
@@ -485,23 +504,19 @@ void CardsMenuState::on_pause(nom::void_ptr data)
 
 void CardsMenuState::on_resume(nom::void_ptr data)
 {
-  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES );
+  NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   // Restore the rendering of the game cursor
   this->game->cursor_->set_frame(INTERFACE_CURSOR_SHOWN);
 
-  // Ensure that the correct input contexts are reset
-  this->game->input_mapper.activate_only("CardsMenuState");
-  this->game->input_mapper.activate("Game");
-
   // Response from the previous game state
   nom::int32_ptr response = static_cast<nom::int32_ptr>(data);
+  const bool confirmed = (response != nullptr && *response == 1);
+  NOM_DELETE_PTR(response);
 
   // User is happy with their cards -- let's play! Response from
   // ConfirmationDialogState was 'yes'
-  if( response != nullptr && *response == 1 ) {
-
-    NOM_DELETE_PTR(response);
+  if( confirmed ) {
 
     auto p1_db = this->game->cards_db_[PlayerIndex::PLAYER_1].get();
     auto& p1_hand = this->game->hand[PlayerIndex::PLAYER_1];
@@ -516,14 +531,16 @@ void CardsMenuState::on_resume(nom::void_ptr data)
 
     // Validate conditions necessary to advance onwards
     if( p1_hand.size() < MAX_PLAYER_HAND ) {
-      this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_wrong);
+#endif
     } else {
       this->game->set_state(Game::State::Play);
     }
   } // end if response was YES
 }
 
-void CardsMenuState::on_update(nom::real32 delta_time)
+bool CardsMenuState::on_update(nom::real32 delta_time)
 {
   this->update_cursor();
 
@@ -531,6 +548,8 @@ void CardsMenuState::on_update(nom::real32 delta_time)
   this->game->gui_window_.update();
 
   this->update_page_indicators();
+
+  return false;
 }
 
 void CardsMenuState::on_draw(nom::RenderWindow& target)
@@ -580,9 +599,9 @@ bool CardsMenuState::set_display_card(Card& card)
 
 // Private scope
 
-bool CardsMenuState::on_event(const nom::Event& ev)
+bool CardsMenuState::on_event(const nom::Event& evt)
 {
-  return false;
+  return GameState::on_event(evt);
 }
 
 void CardsMenuState::on_mouse_button_up(Rocket::Core::Event& ev)
@@ -792,9 +811,13 @@ void CardsMenuState::prev_page()
         this->game->cards_page_model_->find_by_pos(card_pos);
 
       if( this->set_display_card(card_sp) == true ) {
-        this->game->cursor_move->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+        this->game->play_sound(this->game->cursor_move);
+#endif
       } else {
-        this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+        this->game->play_sound(this->game->cursor_wrong);
+#endif
       }
     }
   } // end if cursor state == 0
@@ -835,9 +858,13 @@ void CardsMenuState::next_page()
         this->game->cards_page_model_->find_by_pos(card_pos);
 
       if( this->set_display_card(card_sp) == true ) {
-        this->game->cursor_move->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+        this->game->play_sound(this->game->cursor_move);
+#endif
       } else {
-        this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+        this->game->play_sound(this->game->cursor_wrong);
+#endif
       }
     }
 
@@ -877,9 +904,13 @@ void CardsMenuState::cursor_prev()
                       card_sp.id );
 
       if( this->set_display_card(card_sp) == true ) {
-        this->game->cursor_move->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+        this->game->play_sound(this->game->cursor_move);
+#endif
       } else {
-        this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+        this->game->play_sound(this->game->cursor_wrong);
+#endif
       }
     }
   } // end if cursor state == 0
@@ -926,9 +957,13 @@ void CardsMenuState::cursor_next()
                       card_sp.id );
 
       if( this->set_display_card(card_sp) == true ) {
-        this->game->cursor_move->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+        this->game->play_sound(this->game->cursor_move);
+#endif
       } else {
-        this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+        this->game->play_sound(this->game->cursor_wrong);
+#endif
       }
     }
   } // end if cursor state == 0
@@ -970,9 +1005,13 @@ void CardsMenuState::add_player_card(const Card& card)
       tt::update_hand_rendering(&p1_hand, PLAYER1_ORIGIN);
 
       // Success; card has been added to the player's hand
-      this->game->card_place->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->card_place);
+#endif
     } else {
-      this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_wrong);
+#endif
     }
   }
 }
@@ -1018,10 +1057,13 @@ void CardsMenuState::remove_player_card(const Card& card)
       this->game->cards_page_model_->insert_card(card_pos, c);
 
       tt::update_hand_rendering(&p1_hand, PLAYER1_ORIGIN);
-
-      this->game->cursor_cancel->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_cancel);
+#endif
     } else {
-      this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+      this->game->play_sound(this->game->cursor_wrong);
+#endif
     }
   }
 }
@@ -1095,12 +1137,16 @@ bool CardsMenuState::save_player_hand(const std::string& filename)
   if( this->game->save_player_hand( nullptr, &p1_hand, nullptr,
                                     false, SAVE_GAME_PATH ) == false )
   {
-    this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+    this->game->play_sound(this->game->cursor_wrong);
+#endif
     return false;
   }
 
   // Success!
-  this->game->save_game_sfx->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+  this->game->play_sound(this->game->save_game_sfx);
+#endif
   return true;
 }
 
@@ -1116,7 +1162,9 @@ bool CardsMenuState::load_player_hand(const std::string& filename)
   if( this->game->load_player_hand( nullptr, &p1_hand, nullptr,
                                     false, SAVE_GAME_PATH ) == false )
   {
-    this->game->cursor_wrong->Play();
+#if defined(TTCARDS_ENABLE_AUDIO)
+    this->game->play_sound(this->game->cursor_wrong);
+#endif
     return false;
   }
 
@@ -1127,15 +1175,17 @@ bool CardsMenuState::load_player_hand(const std::string& filename)
     this->set_cursor_position(0);
 
     if( this->update_display_card() == true ) {
-
+#if defined(TTCARDS_ENABLE_AUDIO)
       // Success!
-      this->game->save_game_sfx->Play();
-
+      this->game->play_sound(this->game->save_game_sfx);
+#endif
       return true;
     }
   } else {
+#if defined(TTCARDS_ENABLE_AUDIO)
     // Err; the player's hand was not updated
-    this->game->cursor_wrong->Play();
+    this->game->play_sound(this->game->cursor_wrong);
+#endif
     return false;
   }
 }

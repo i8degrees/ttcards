@@ -44,7 +44,7 @@ namespace tt {
 
 CardHand::CardHand()
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_DEBUG);
 
   this->set_position(0);
   this->selectedCard = Card();
@@ -52,7 +52,7 @@ CardHand::CardHand()
 
 CardHand::~CardHand()
 {
-  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE);
+  NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_DEBUG);
 }
 
 bool CardHand::init(CardResourceLoader* res, PlayerIndex pid)
