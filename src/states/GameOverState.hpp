@@ -77,6 +77,8 @@ class GameOverState: public tt::GameState
     /// \brief The default event handler for this state.
     bool on_event(const nom::Event& ev) override;
 
+    void init_input_bindings(nom::InputActionMapper& state) override;
+
     /// \brief Method callback for mouse button actions.
     ///
     /// \see nom::InputMapper.

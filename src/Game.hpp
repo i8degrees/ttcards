@@ -33,6 +33,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <string>
 #include <cstdlib>
 #include <memory>
+#include <vector>
 
 #include <nomlib/core.hpp>
 #if defined(TTCARDS_ENABLE_AUDIO)
@@ -318,8 +319,18 @@ class Game: public nom::SDLApp
     /// \brief Toggle switch for in-game debugging features.
     bool debug_game_;
 
+    /// \brief Return the instance IDs of all currently connected game
+    /// controllers.
+    std::vector<nom::JoystickID> connected_controller_ids() const;
+
+    /// \brief Handle a newly connected or reconnected game controller.
+    void on_game_controller_add(nom::JoystickIndex dev_index);
+
+    /// \brief Handle a disconnected game controller.
+    void on_game_controller_remove(nom::JoystickID dev_id);
+
     nom::EventHandler evt_handler_;
-    nom::JoystickID joystick_id_ = 0;
+    nom::JoystickID joystick_id_ = -1;
 
     // Platform-dependent game file paths; configuration, saves, screen-shots
     typedef std::map<std::string, std::string> platform_paths;
@@ -379,6 +390,11 @@ class Game: public nom::SDLApp
     /// \todo Finish reloading of all the applicable game variables in here --
     /// i.e.: animations -- we only do DEBUG_GAME at the moment!
     void reload_config();
+
+    /// \brief Handle hardware input device events (controller hot-plug).
+    ///
+    /// \remarks Re-implements nom::SDLApp::on_input_event
+    void on_input_event(const nom::Event& evt) override;
 
     /// \brief The event handler that is called when our window is shown, such
     /// as upon initial creation, restored from a hidden or minimized state,

@@ -78,6 +78,8 @@ class CardsMenuState: public tt::GameState
     /// \brief The default event handler for this state.
     bool on_event(const nom::Event& ev) override;
 
+    void init_input_bindings(nom::InputActionMapper& state) override;
+
     /// \brief GUI event callback for mouse button actions.
     ///
     /// \note This is processed on libRocket's event loop.

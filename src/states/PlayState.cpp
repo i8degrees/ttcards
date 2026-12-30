@@ -103,8 +103,6 @@ void PlayState::on_resume(nom::void_ptr data)
 
 void PlayState::on_init(nom::void_ptr data)
 {
-  uint16 platform_key_mod = nom::KeyMod::LCTRL;
-
   NOM_ASSERT(this->game != nullptr);
 
   this->game->board_.reset( new Board() );
@@ -252,8 +250,23 @@ void PlayState::on_init(nom::void_ptr data)
   // Convert to milliseconds
   this->cpu_hand_delay_seconds_ = this->cpu_hand_delay_seconds_ * 1000;
 
-  // this->game->input_mapper.clear();
-  nom::InputActionMapper state;
+  this->install_input_bindings();
+
+  this->game->triad_->set_frame(0);
+  this->game->actions_.run_action(this->game->triad_action_);
+
+  // ...Initialization of animation sprites...
+
+  this->flash_action_sprite_ = std::make_shared<Sprite>();
+  if( this->flash_action_sprite_ != nullptr ) {
+    this->flash_action_sprite_->init_with_color(Color4i::White, CARD_DIMS);
+    this->flash_action_sprite_->set_alpha(Color4i::ALPHA_TRANSPARENT);
+  }
+}
+
+void PlayState::init_input_bindings(nom::InputActionMapper& state)
+{
+  uint16 platform_key_mod = nom::KeyMod::LCTRL;
 
   // ...Keyboard mappings...
 
@@ -328,17 +341,6 @@ void PlayState::on_init(nom::void_ptr data)
 
   state.insert("pause_game", nom::KeyboardAction(nom::Key::P), pause_game);
 
-  // TODO: Declare a debug_state nom::InputMapper var so we can insert said
-  // state only when the applicable debug flags are toggled on -- for sake of
-  // cleanliness:
-  //
-  // debug_state.insert( "action", action, action_callback );
-  // // ...and so on
-  //
-  // #if defined( TTCARDS_DEBUG_PLAY_STATE )
-  //  this->game->input_mapper.insert( "DebugPlayState", debug_state, true );
-  // #endif
-  //
   if( this->game->debug_game_ == true ) {
 
     auto control_turn( [=](const nom::Event& evt) {
@@ -438,8 +440,6 @@ void PlayState::on_init(nom::void_ptr data)
     state.insert( "decrease_east_rank", nom::KeyboardAction(nom::Key::RIGHT,
                   nom::KeyMod::LCTRL), decrease_east_rank );
 
-    // TODO: Redeclare in game state initialization
-    auto cfg = this->game->config_.get();
     auto& paths = this->game->paths_;
 
     auto debug_load_combo_rule( [=](const nom::Event& evt) mutable {
@@ -507,47 +507,34 @@ void PlayState::on_init(nom::void_ptr data)
                 move_cursor_down );
 
   // ...Joystick input mappings...
-  auto& joystick_id = this->game->joystick_id_;
+  for( const auto joystick_id : this->game->connected_controller_ids() ) {
+    state.insert( "unlock_card",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_B), unlock_card );
 
-  state.insert( "unlock_card",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_B), unlock_card );
+    state.insert( "lock_card",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_A), lock_card );
 
-  state.insert( "lock_card",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_A), lock_card );
+    state.insert( "move_cursor_up",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_UP), move_cursor_up );
 
-  state.insert( "move_cursor_up",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_UP), move_cursor_up );
+    state.insert( "move_cursor_down",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_DOWN), move_cursor_down );
 
-  state.insert( "move_cursor_down",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_DOWN), move_cursor_down );
+    state.insert( "move_cursor_left",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_LEFT), move_cursor_left );
 
-  state.insert( "move_cursor_left",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_LEFT), move_cursor_left );
+    state.insert( "move_cursor_right",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_RIGHT), move_cursor_right );
 
-  state.insert( "move_cursor_right",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_RIGHT), move_cursor_right );
-
-  state.insert( "pause_game",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_START), pause_game );
-
-  this->game->input_mapper.insert(this->input_context(), state, true );
-
-  this->game->triad_->set_frame(0);
-  this->game->actions_.run_action(this->game->triad_action_);
-
-  // ...Initialization of animation sprites...
-
-  this->flash_action_sprite_ = std::make_shared<Sprite>();
-  if( this->flash_action_sprite_ != nullptr ) {
-    this->flash_action_sprite_->init_with_color(Color4i::White, CARD_DIMS);
-    this->flash_action_sprite_->set_alpha(Color4i::ALPHA_TRANSPARENT);
+    state.insert( "pause_game",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_START), pause_game );
   }
 }
 
@@ -555,7 +542,7 @@ void PlayState::on_init(nom::void_ptr data)
 
 bool PlayState::on_event(const nom::Event& ev)
 {
-  return false;
+  return GameState::on_event(ev);
 }
 
 void PlayState::on_mouse_button_down(const nom::Event& ev)

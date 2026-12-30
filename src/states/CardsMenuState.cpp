@@ -52,8 +52,6 @@ CardsMenuState::~CardsMenuState()
 
 void CardsMenuState::on_init(nom::void_ptr data)
 {
-  uint16 platform_key_mod = nom::KeyMod::LCTRL;
-
   NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 
   this->cursor_state_ = 0;
@@ -218,7 +216,28 @@ void CardsMenuState::on_init(nom::void_ptr data)
   this->game->cursor_->set_sprite_sheet(this->game->right_cursor_frames_);
   this->game->cursor_->set_frame(INTERFACE_CURSOR_SHOWN);
 
-  nom::InputActionMapper state;
+  this->install_input_bindings();
+
+  this->game->cards_menu_.show();
+
+#if defined(TTCARDS_ENABLE_AUDIO)
+  // Yeah buddy!
+  this->game->play_music(this->game->theme_track_);
+#endif
+  // Set the initial display card -- for selection -- to always be the first
+  // card of the player's deck, and always render the card as if it was
+  // already in the player's deck
+  Card card_sp = p1_db->front();
+  tt::set_card_id(card_sp, p1_hand.player_id() );
+
+  this->set_display_card(card_sp);
+}
+
+void CardsMenuState::init_input_bindings(nom::InputActionMapper& state)
+{
+  uint16 platform_key_mod = nom::KeyMod::LCTRL;
+  auto& p1_hand = this->game->hand[PlayerIndex::PLAYER_1];
+  auto p1_db = this->game->cards_db_[PlayerIndex::PLAYER_1].get();
 
   auto cursor_prev( [=](const nom::Event& evt) {
     this->cursor_prev();
@@ -318,7 +337,7 @@ void CardsMenuState::on_init(nom::void_ptr data)
 #endif
   });
 
-  auto clear_player_hand( [=](const nom::Event& evt) mutable {
+  auto clear_player_hand( [=, &p1_hand](const nom::Event& evt) mutable {
 
     // Render an invalid card texture afterwards
     auto card_sp = Card::null;
@@ -437,50 +456,30 @@ void CardsMenuState::on_init(nom::void_ptr data)
                 nom::MouseWheelAction(nom::MOUSE_WHEEL_RIGHT), next_page );
 
   // ...Gamecontroller input bindings ...
-  // auto joystick_id = GameController::device_id(dev_index);
-  auto& joystick_id = this->game->joystick_id_;
-  // specialized
-  state.insert( "cursor_prev",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_UP), cursor_prev );
+  for( const auto joystick_id : this->game->connected_controller_ids() ) {
+    state.insert( "cursor_prev",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_UP), cursor_prev );
 
-  state.insert( "prev_page", nom::GameControllerButtonAction(joystick_id,
-    nom::GameController::BUTTON_DPAD_LEFT), prev_page );
+    state.insert( "cursor_next", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_DOWN), cursor_next );
 
-  state.insert( "cursor_next", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_DOWN), cursor_next );
+    state.insert( "prev_page", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_LEFT), prev_page );
 
-  state.insert( "prev_page", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_LEFT), prev_page );
+    state.insert( "next_page", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_RIGHT), next_page );
 
-  state.insert( "next_page", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_RIGHT), next_page );
+    // global actions
+    state.insert( "delete_card", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_B), delete_card );
 
-  // global actions
-  state.insert( "delete_card", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_B), delete_card );
+    state.insert( "select_card", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_A), select_card );
 
-  state.insert( "select_card", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_A), select_card );
-
-  state.insert( "start_game", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_START), start_game );
-
-  this->game->input_mapper.insert(this->input_context(), state, true);
-
-  this->game->cards_menu_.show();
-
-#if defined(TTCARDS_ENABLE_AUDIO)
-  // Yeah buddy!
-  this->game->play_music(this->game->theme_track_);
-#endif
-  // Set the initial display card -- for selection -- to always be the first
-  // card of the player's deck, and always render the card as if it was
-  // already in the player's deck
-  Card card_sp = p1_db->front();
-  tt::set_card_id(card_sp, p1_hand.player_id() );
-
-  this->set_display_card(card_sp);
+    state.insert( "start_game", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_START), start_game );
+  }
 }
 
 void CardsMenuState::on_exit(nom::void_ptr data)
@@ -602,7 +601,7 @@ bool CardsMenuState::set_display_card(Card& card)
 
 bool CardsMenuState::on_event(const nom::Event& evt)
 {
-  return false;
+  return GameState::on_event(evt);
 }
 
 void CardsMenuState::on_mouse_button_up(Rocket::Core::Event& ev)

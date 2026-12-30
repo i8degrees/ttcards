@@ -61,7 +61,64 @@ class GameState: public nom::IState
     /// \brief Input mapper context key for this state.
     std::string input_context() const override { return this->input_context_; }
 
+    /// \brief Refresh input bindings when a game controller is connected or
+    /// disconnected.
+    ///
+    /// Returns false for hot-plug events so every state on the stack
+    /// (including paused states beneath overlays) updates its bindings while
+    /// preserving its active/disabled status.
+    bool on_event(const nom::Event& ev) override
+    {
+      if( ev.type == nom::Event::GAME_CONTROLLER_ADDED ||
+          ev.type == nom::Event::GAME_CONTROLLER_REMOVED )
+      {
+        this->refresh_input_bindings();
+        return false;
+      }
+
+      return false;
+    }
+
   protected:
+    /// \brief Populate the state's input action mapper (keyboard, mouse, and
+    /// all currently connected game controllers).
+    virtual void init_input_bindings(nom::InputActionMapper& state)
+    {
+      (void)state;
+    }
+
+    /// \brief Install this state's initial input context during on_init().
+    void install_input_bindings()
+    {
+      const std::string ctx = this->input_context();
+      if( ctx.empty() ) {
+        return;
+      }
+
+      nom::InputActionMapper state;
+      this->init_input_bindings(state);
+
+      this->game->input_mapper.erase(ctx);
+      this->game->input_mapper.insert(ctx, state, true);
+    }
+
+    /// \brief Rebuild this state's input context in-place while preserving
+    /// whether the context is currently active.
+    void refresh_input_bindings()
+    {
+      const std::string ctx = this->input_context();
+      if( ctx.empty() ) {
+        return;
+      }
+
+      const bool was_active = this->game->input_mapper.active(ctx);
+      nom::InputActionMapper state;
+      this->init_input_bindings(state);
+
+      this->game->input_mapper.erase(ctx);
+      this->game->input_mapper.insert(ctx, state, was_active);
+    }
+
     Game* game;
     std::string input_context_;
 };

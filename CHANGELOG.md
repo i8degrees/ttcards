@@ -37,6 +37,7 @@
 
 ### Input handling
 - Fixed startup crash caused by stale `nomlib` static-library ABI mismatch; debug and debug-dynamic presets now produce working executables.
+- Fixed game controllers failing to respond after disconnect/reconnect: load `SharedSupport/gamecontrollerdb.txt` on startup, handle `GAME_CONTROLLER_ADDED` and `GAME_CONTROLLER_REMOVED` in `Game::on_input_event()` to update `Game::joystick_id_` with the newly assigned SDL instance ID (falling back to remaining connected controllers on disconnect), and refresh all stacked `GameState` input contexts in-place across all connected controllers while preserving active/disabled state.
 
 ### Filesystem
 - Replaced deprecated `nom::File`/`nom::Path` usage with `nom::filesystem::path` and `nom::filesystem::exists`/`current_path` APIs, and improved resource-directory discovery relative to the executable.

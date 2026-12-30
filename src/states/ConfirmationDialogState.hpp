@@ -59,6 +59,8 @@ class ConfirmationDialogState: public tt::GameState
 
     bool on_event( const nom::Event& ev ) override;
 
+    void init_input_bindings(nom::InputActionMapper& state) override;
+
     // void on_user_event(const nom::Event& ev);
 
     void on_mouse_button_up(const nom::Event& ev);

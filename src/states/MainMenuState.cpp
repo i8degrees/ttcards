@@ -107,8 +107,11 @@ void MainMenuState::on_init(nom::void_ptr data)
   this->game->cursor_->set_sprite_sheet(this->game->right_cursor_frames_);
   this->game->cursor_->set_frame(INTERFACE_CURSOR_SHOWN);
 
-  nom::InputActionMapper state;
+  this->install_input_bindings();
+}
 
+void MainMenuState::init_input_bindings(nom::InputActionMapper& state)
+{
   auto cursor_prev( [=](const nom::Event& evt) {
     this->cursor_prev();
   });
@@ -144,18 +147,16 @@ void MainMenuState::on_init(nom::void_ptr data)
                 nom::InputState::RELEASED ), confirm_mouse_cursor_move );
 
   // ...Joystick input mappings...
-  auto& joystick_id = this->game->joystick_id_;
-
-  state.insert( "cursor_prev",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_UP), cursor_prev );
-  state.insert( "cursor_next", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_DOWN), cursor_next );
-  state.insert( "confirm_selection",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_START), confirm_selection );
-
-  this->game->input_mapper.insert(this->input_context(), state, true);
+  for( const auto joystick_id : this->game->connected_controller_ids() ) {
+    state.insert( "cursor_prev",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_UP), cursor_prev );
+    state.insert( "cursor_next", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_DOWN), cursor_next );
+    state.insert( "confirm_selection",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_START), confirm_selection );
+  }
 }
 
 void MainMenuState::on_exit(nom::void_ptr data)
@@ -213,7 +214,7 @@ void MainMenuState::on_draw(nom::RenderWindow& target)
 
 bool MainMenuState::on_event(const nom::Event& evt)
 {
-  return false;
+  return GameState::on_event(evt);
 }
 
 void MainMenuState::on_mouse_button_up(const nom::Event& evt)

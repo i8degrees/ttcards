@@ -78,21 +78,7 @@ void PauseState::on_init(nom::void_ptr data)
 
   this->blink_update.start();
 
-  nom::InputActionMapper state;
-
-  auto pause_game( [=](const nom::Event& evt) {
-    this->game->state_machine().pop();
-  });
-
-  // ...Keyboard mappings ...
-  state.insert("pause_game", nom::KeyboardAction(nom::Key::P), pause_game);
-
-  // ...Joystick mappings ...
-  auto& joystick_id = this->game->joystick_id_;
-  state.insert( "pause_game", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_START), pause_game );
-
-  this->game->input_mapper.insert( this->input_context(), state, true );
+  this->install_input_bindings();
 
   // Stop updating animations and do not show the game cursor
   this->game->actions_.pause();
@@ -101,6 +87,22 @@ void PauseState::on_init(nom::void_ptr data)
   this->game->pause_window_.set_title_text("PAUSE");
   this->game->pause_window_.set_message_text( tt::version_string() );
   this->game->pause_window_.show();
+}
+
+void PauseState::init_input_bindings(nom::InputActionMapper& state)
+{
+  auto pause_game( [=](const nom::Event& evt) {
+    this->game->state_machine().pop();
+  });
+
+  // ...Keyboard mappings ...
+  state.insert("pause_game", nom::KeyboardAction(nom::Key::P), pause_game);
+
+  // ...Joystick mappings ...
+  for( const auto joystick_id : this->game->connected_controller_ids() ) {
+    state.insert( "pause_game", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_START), pause_game );
+  }
 }
 
 void PauseState::on_exit(nom::void_ptr data)
@@ -129,6 +131,12 @@ void PauseState::on_resume(nom::void_ptr data)
 
 bool PauseState::on_event(const nom::Event& ev)
 {
+  if( ev.type == nom::Event::GAME_CONTROLLER_ADDED ||
+      ev.type == nom::Event::GAME_CONTROLLER_REMOVED )
+  {
+    return GameState::on_event(ev);
+  }
+
   return true;
 }
 

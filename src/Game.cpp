@@ -1115,6 +1115,36 @@ bool Game::on_init()
     NOM_LOG_ERR(  TTCARDS_LOG_CATEGORY_APPLICATION,
                   "Could not initialize joystick subsystem: ",
                   nom::error() );
+  } else {
+    std::string gcdb_path;
+    const filesystem::path local_gcdb("SharedSupport/gamecontrollerdb.txt");
+    if( filesystem::is_regular_file(local_gcdb) ) {
+      gcdb_path = local_gcdb.native();
+    } else if( !GCDB_RES_FILE.empty() &&
+               filesystem::is_regular_file(filesystem::path(GCDB_RES_FILE)) )
+    {
+      gcdb_path = GCDB_RES_FILE;
+    }
+
+    if( !gcdb_path.empty() ) {
+      const int mappings_count = nom::GameController::load_mapping_file(gcdb_path);
+      if( mappings_count < 0 ) {
+        NOM_LOG_WARN( TTCARDS_LOG_CATEGORY_INPUT,
+                      "Could not load game controller database:",
+                      gcdb_path, nom::error() );
+      } else {
+        NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_INPUT,
+                      "Loaded", mappings_count,
+                      "game controller mappings from:", gcdb_path );
+      }
+    }
+
+    const auto controller_ids = this->connected_controller_ids();
+    if( !controller_ids.empty() ) {
+      this->joystick_id_ = controller_ids.front();
+      NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_INPUT,
+                    "Active game controller ID:", this->joystick_id_ );
+    }
   }
 
   SDLApp::set_event_handler(this->evt_handler_);
@@ -1996,6 +2026,79 @@ void Game::reload_config()
 
   this->game->debug_game_ =
     this->game->config_->get_bool("DEBUG_GAME", false);
+}
+
+std::vector<nom::JoystickID> Game::connected_controller_ids() const
+{
+  std::vector<nom::JoystickID> ids;
+  const int num_joysticks = nom::Joystick::num_joysticks();
+
+  for( int idx = 0; idx < num_joysticks; ++idx ) {
+    if( nom::GameController::compatible_joystick(idx) == false ) {
+      continue;
+    }
+
+    const nom::JoystickID dev_id = nom::GameController::device_id(idx);
+    if( dev_id >= 0 ) {
+      ids.push_back(dev_id);
+    }
+  }
+
+  if( ids.empty() && this->joystick_id_ >= 0 ) {
+    ids.push_back(this->joystick_id_);
+  }
+
+  return ids;
+}
+
+void Game::on_game_controller_add(nom::JoystickIndex dev_index)
+{
+  const std::string dev_name = nom::Joystick::name(dev_index);
+  const nom::JoystickID dev_id = nom::GameController::device_id(dev_index);
+
+  if( dev_id >= 0 ) {
+    this->joystick_id_ = dev_id;
+  }
+
+  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_INPUT,
+                "Game controller connected:", dev_name,
+                "(index:", dev_index, "ID:", dev_id, ")" );
+}
+
+void Game::on_game_controller_remove(nom::JoystickID dev_id)
+{
+  NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_INPUT,
+                "Game controller disconnected (ID:", dev_id, ")" );
+
+  if( this->joystick_id_ == dev_id ) {
+    this->joystick_id_ = -1;
+
+    const auto remaining_ids = this->connected_controller_ids();
+    if( !remaining_ids.empty() ) {
+      this->joystick_id_ = remaining_ids.front();
+      NOM_LOG_INFO( TTCARDS_LOG_CATEGORY_INPUT,
+                    "Switched active game controller to ID:",
+                    this->joystick_id_ );
+    }
+  }
+}
+
+void Game::on_input_event(const nom::Event& evt)
+{
+  switch( evt.type )
+  {
+    default: break;
+
+    case nom::Event::GAME_CONTROLLER_ADDED:
+    {
+      this->on_game_controller_add(evt.cdevice.id);
+    } break;
+
+    case nom::Event::GAME_CONTROLLER_REMOVED:
+    {
+      this->on_game_controller_remove(evt.cdevice.id);
+    } break;
+  }
 }
 
 void Game::on_window_shown(const nom::Event& evt)

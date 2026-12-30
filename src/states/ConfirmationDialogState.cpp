@@ -114,8 +114,11 @@ void ConfirmationDialogState::on_init( nom::void_ptr data )
   // Starting game cursor offset is on the 'no' element
   this->cursor_.set_cursor_position(1);
 
-  nom::InputActionMapper state;
+  this->install_input_bindings();
+}
 
+void ConfirmationDialogState::init_input_bindings(nom::InputActionMapper& state)
+{
   // FIXME:
   // nom::InputActionMapper key_bindings, gamepad_bindings;
 
@@ -173,26 +176,20 @@ void ConfirmationDialogState::on_init( nom::void_ptr data )
                 nom::MouseWheelAction(nom::MOUSE_WHEEL_DOWN), cursor_next );
 
   // ...Joystick input mappings...
-  auto& joystick_id = this->game->joystick_id_;
+  for( const auto joystick_id : this->game->connected_controller_ids() ) {
+    state.insert( "cursor_prev",
+                  nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_UP), cursor_prev );
 
-  state.insert( "cursor_prev",
-                nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_UP), cursor_prev );
+    state.insert( "cursor_next", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_DPAD_DOWN), cursor_next );
 
-  state.insert( "cursor_next", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_DPAD_DOWN), cursor_next );
+    state.insert( "select", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_A), select );
 
-  state.insert( "select", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_A), select );
-
-  state.insert( "cancel", nom::GameControllerButtonAction(joystick_id,
-                nom::GameController::BUTTON_B), cancel );
-
-  this->game->input_mapper.insert(this->input_context(), state, true);
-
-  // FIXME:
-  // this->game->input_mapper.insert( this->input_context(), key_bindings, true );
-  // this->game->input_mapper.insert( this->input_context(), gamepad_bindings, true );
+    state.insert( "cancel", nom::GameControllerButtonAction(joystick_id,
+                  nom::GameController::BUTTON_B), cancel );
+  }
 }
 
 void ConfirmationDialogState::on_exit( nom::void_ptr data )
@@ -209,8 +206,14 @@ void ConfirmationDialogState::on_resume( nom::void_ptr data )
   NOM_LOG_TRACE( TTCARDS_LOG_CATEGORY_TRACE_STATES, NOM_LOG_PRIORITY_DEBUG );
 }
 
-bool ConfirmationDialogState::on_event( const nom::Event& )
+bool ConfirmationDialogState::on_event( const nom::Event& ev )
 {
+  if( ev.type == nom::Event::GAME_CONTROLLER_ADDED ||
+      ev.type == nom::Event::GAME_CONTROLLER_REMOVED )
+  {
+    return GameState::on_event(ev);
+  }
+
   return true;
 }
 
