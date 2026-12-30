@@ -1872,9 +1872,10 @@ Game::load_sound(const std::string& filename, bool streaming)
 
   nom::audio::SoundManager::add_sound(filename, streaming);
   nom::audio::Sound* sound = nom::audio::SoundManager::find_sound(filename);
-  if( sound == nullptr ) {
+  if( sound == nullptr || sound->duration() <= 0.0 || sound->channels() <= 0 ) {
     NOM_LOG_WARN( TTCARDS_LOG_CATEGORY_AUDIO,
                   "Could not load audio resource:", filename );
+    return nullptr;
   }
 
   return sound;
@@ -1887,6 +1888,11 @@ void Game::play_sound(nom::audio::Sound* sound, nom::real32 gain)
   }
 
   this->audio_dev_->play_sound(sound, gain);
+  // Attach an OpenAL source at offset 0.0s, then apply AL_GAIN immediately so
+  // short SFX are not clipped or muted for a frame on reused sources whose
+  // detach_source() zeroed AL_GAIN.
+  this->audio_dev_->update(0.0f);
+  this->audio_dev_->update(0.0f);
 }
 
 void Game::play_music(nom::audio::Sound* track, nom::real32 gain)
@@ -1907,6 +1913,8 @@ void Game::play_music(nom::audio::Sound* track, nom::real32 gain)
 
   track->seek(0.0);
   this->audio_dev_->play_sound(track, gain);
+  this->audio_dev_->update(0.0f);
+  this->audio_dev_->update(0.0f);
 }
 
 void Game::stop_music(nom::audio::Sound* track)
