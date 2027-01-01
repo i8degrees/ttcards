@@ -157,10 +157,6 @@ find_package(Vorbis CONFIG REQUIRED)
 
 find_package(nomlib CONFIG REQUIRED COMPONENTS static)
 
-if(EXISTS ${libRocket_INCLUDE_DIRS})
-  set(libRocket_FOUND TRUE)
-endif()
-
 if(WIN32 AND USE_OLD_WIN_CODE)
 
   # Sanitize file path delimiters for Windows installations; this resolves

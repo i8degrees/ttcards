@@ -89,15 +89,14 @@ Game::Game(nom::int32 argc, char* argv[]) :
 {
   NOM_LOG_TRACE(TTCARDS_LOG_CATEGORY_TRACE, NOM_LOG_PRIORITY_DEBUG);
   string git_rev = TTCARDS_VERSION_GIT_REV;
-  string debug_postfix = "";
+  string debug_postfix = "RELEASE";
 #if !defined(NDEBUG)
-  debug_postfix = "-d";
+  debug_postfix = "DEBUG";
 #endif
   std::ostringstream ttcards_version;
   ttcards_version << APP_NAME << " " << "v" << TTCARDS_VERSION_MAJOR << "."
       << TTCARDS_VERSION_MINOR << "." << TTCARDS_VERSION_PATCH <<
-      debug_postfix << "_" << git_rev
-      << std::endl;
+  " git #" << git_rev << " " << debug_postfix << "\n";
 
   // Handle application-level help and version before nom::init() so TTcards
   // presents its own usage and version banner.

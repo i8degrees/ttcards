@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+- Updated the `--version` banner in `Game::Game()` to print `TTcards vX.Y.Z git #<rev> DEBUG|RELEASE`.
+- Removed the unused `libRocket_FOUND` fallback check in `CMakeLists.txt` and the obsolete commented-out `TTCARDS_VERSION_GIT_REV` macro in `cmake/templates/version.hpp.in`.
+
 ## [v0.12.0] - 2026-12-30
 
 ### Added
